@@ -2,7 +2,7 @@
 
 A voice-first desktop assistant for Windows 11 that answers questions, reads approved files, summarizes email and calendar, and acts only with your permission.
 
-> **Status:** Planning. No application code yet.
+> **Status:** Phase 0 (project setup). No application features yet.
 
 ## Principles
 - Read-only by default. Access is limited to allow-listed folders and apps.
@@ -26,7 +26,28 @@ A voice-first desktop assistant for Windows 11 that answers questions, reads app
 | Speech | faster-whisper (local), Windows built-in voices |
 | Storage | SQLite |
 
+## Development setup (Windows, PowerShell)
+Requires Python 3.12 (`winget install --id Python.Python.3.12 -e`).
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -e ".[dev]"
+```
+
+Always install with `.venv\Scripts\python -m pip`, never the global `pip`.
+
+## Checks
+```powershell
+.venv\Scripts\python -m ruff check .
+.venv\Scripts\python -m ruff format --check .
+.venv\Scripts\python -m pytest
+```
+GitHub Actions runs the same checks on Windows for every pull request. It uses no API keys.
+
 ## Documents
+- [Master plan](docs/CLAUDE_CODE_MASTER_PLAN.md)
+- [Decisions](docs/DECISIONS.md)
 - [Execution plan](docs/PLAN.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Security model](SECURITY.md)
