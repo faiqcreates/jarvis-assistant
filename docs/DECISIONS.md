@@ -32,7 +32,35 @@ Document priority: `SECURITY.md` first, then `docs/CLAUDE_CODE_MASTER_PLAN.md`, 
 Intel Core i3-1005G1 (2 cores, 4 threads), 16 GB RAM, Intel UHD graphics (no usable GPU), about 26 GB free.
 Risk: Whisper `small` and Ollama models will be slow on this CPU. Measure in Phases 2 and 4 before committing to sizes.
 
-### Doc conflicts resolved
+### Doc conflicts resolved (Phase 0)
 - `CLAUDE.md` named `docs/PLAN.md` as source of truth; the master plan takes priority (noted in `CLAUDE.md`).
 - Branch names follow the master plan (`phase-N-name`), not `feat/...` from `PLAN.md`.
 - Defender alerts are Phase 8 (master plan), not an optional extra.
+
+## Phase 1 (2026-12-24)
+
+### Models
+| Topic | Decision |
+|---|---|
+| Groq model | `openai/gpt-oss-20b`, set by `GROQ_MODEL` in `.env`. `llama-3.1-8b-instant` was deprecated for free and developer tiers on 2026-08-16 (Groq deprecations page), and is absent from this account's model list; Groq names `openai/gpt-oss-20b` as its replacement |
+| Model check | Before the first chat, JARVIS confirms `GROQ_MODEL` is in Groq's live model list and refuses with a clear message if not |
+| Groq free limits seen | `openai/gpt-oss-20b`: 100 requests/day, 8,000 tokens/minute (from response headers, Dec 2026) |
+| Reasoning | `reasoning_effort: low` for `openai/gpt-oss-*` models, so answers are fast and fit the 1,024-token reply cap |
+| Ollama model | `qwen3:1.7b`, thinking off (`think: false`). `qwen3:4b` only if answers aren't good enough |
+| Ollama speed | Measured on the i3-1005G1 with Ollama 0.40.25: replies at 17-19 tokens/s, prompt reading at 115-120 tokens/s, about 2 s per short answer through JARVIS. The first request also loads the model (about 2.3 s). Answers are short and basic but sensible; `qwen3:4b` is not pulled |
+| Ollama binding | Listens on 127.0.0.1:11434 only (checked); `OLLAMA_HOST` is not set |
+| Ollama missing model | `/api/chat` returns HTTP 404 `model '<name>' not found` (checked on the real server), which JARVIS turns into "Run: ollama pull <name>" |
+
+### Design
+| Topic | Decision |
+|---|---|
+| HTTP client | `httpx` directly for both providers (no SDKs); tests use `httpx.MockTransport` and `httpx.ASGITransport` |
+| Test client | Not Starlette's `TestClient`: in Starlette 1.11 it warns that `httpx` support is deprecated in favour of a new `httpx2` package. Using httpx's ASGI transport avoids a new dependency |
+| Provider choice | `LLM_PROVIDER` in `.env` only; no switch in the page. A badge always shows where messages go |
+| Privacy rule | Requests marked private are refused by any non-local provider. Phase 1 chat is treated as synthetic data |
+| Audit log | SQLite, metadata only (no message text). Usage counted per UTC day |
+| Conversations | In memory only, last 20 messages / 16,000 characters |
+| Replies | Not streamed in Phase 1 |
+| Login | Random token per run, printed once in the terminal link, swapped for an HttpOnly SameSite=Strict cookie. The uvicorn access log is off so the token isn't printed again |
+| Access checks | Host must be `127.0.0.1:<port>` or `localhost:<port>`; Origin must match when present and is required for POST |
+| Errors | Clear messages for no internet, invalid key, rate limit (with `retry-after`), timeouts, server errors, Ollama not running and model not downloaded. No automatic retries |
