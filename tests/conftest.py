@@ -1,0 +1,121 @@
+"""Shared test helpers. Tests never use real keys, the network or Ollama."""
+
+import asyncio
+import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app.audit import AuditLog
+from app.config import Settings
+from app.main import create_app
+from app.model.base import ChatMessage, ChatResult, ProviderError, Usage
+
+TOKEN = secrets.token_urlsafe(32)
+FAKE_KEY = "gsk_FAKE_test_key_not_real_0123456789abcdef"
+BASE = "http://127.0.0.1:8765"
+ORIGIN = BASE
+
+ENV_VARS = (
+    "LLM_PROVIDER",
+    "GROQ_API_KEY",
+    "GROQ_MODEL",
+    "OLLAMA_URL",
+    "OLLAMA_MODEL",
+    "JARVIS_PORT",
+    "JARVIS_DATA_DIR",
+    "JARVIS_REQUEST_TIMEOUT",
+)
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make sure a developer's real environment can't leak into tests."""
+    for name in ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+def make_settings(tmp_path: Path, **overrides: object) -> Settings:
+    values: dict[str, object] = {"groq_api_key": FAKE_KEY, "jarvis_data_dir": tmp_path}
+    values.update(overrides)
+    return Settings(_env_file=None, **values)  # never read the real .env
+
+
+class FakeProvider:
+    """Stands in for Groq or Ollama. Records what it was sent."""
+
+    def __init__(
+        self,
+        *,
+        name: str = "groq",
+        is_local: bool = False,
+        reply: str = "Hello from the fake model.",
+        error: ProviderError | None = None,
+        block: bool = False,
+        rate_limit: dict[str, str] | None = None,
+    ) -> None:
+        self.name = name
+        self.model = "fake-model"
+        self.is_local = is_local
+        self.reply = reply
+        self.error = error
+        self.block = block
+        self.rate_limit = rate_limit or {}
+        self.calls: list[list[ChatMessage]] = []
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+        self.was_cancelled = False
+
+    async def check(self) -> None:
+        return None
+
+    async def chat(self, messages: list[ChatMessage]) -> ChatResult:
+        self.calls.append(list(messages))
+        self.started.set()
+        if self.block:
+            try:
+                await self.release.wait()
+            except asyncio.CancelledError:
+                self.was_cancelled = True
+                raise
+        if self.error is not None:
+            raise self.error
+        return ChatResult(
+            text=self.reply,
+            provider=self.name,
+            model=self.model,
+            usage=Usage(prompt_tokens=5, completion_tokens=7),
+            rate_limit=self.rate_limit,
+        )
+
+
+def build_app(
+    tmp_path: Path, provider: FakeProvider, **settings: object
+) -> tuple[FastAPI, AuditLog]:
+    audit = AuditLog(tmp_path / "jarvis.db")
+    app = create_app(
+        make_settings(tmp_path, **settings), token=TOKEN, provider=provider, audit=audit
+    )
+    return app, audit
+
+
+@asynccontextmanager
+async def open_client(
+    app: FastAPI, *, login: bool = True, origin: str | None = ORIGIN
+) -> AsyncIterator[httpx.AsyncClient]:
+    headers = {"Origin": origin} if origin else {}
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=BASE, headers=headers) as client:
+        if login:
+            response = await client.get(f"/?t={TOKEN}")
+            assert response.status_code == 303
+        yield client
