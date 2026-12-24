@@ -1,7 +1,7 @@
 """Builds the FastAPI app."""
 
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx
@@ -10,6 +10,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from app.agent import Agent
+from app.api import activity as activity_api
 from app.api import audit as audit_api
 from app.api import chat as chat_api
 from app.api import voice as voice_api
@@ -19,6 +21,7 @@ from app.model.base import ChatProvider
 from app.model.groq import GroqProvider
 from app.model.ollama import OllamaProvider
 from app.model.router import ModelRouter
+from app.policy import ToolPolicy
 from app.security import (
     AUTH_COOKIE,
     LOGIN_HELP,
@@ -29,6 +32,9 @@ from app.security import (
     install_security,
 )
 from app.session import MAX_MESSAGE_CHARS, SessionStore
+from app.tools import apps
+from app.tools.files import FileTools
+from app.tools.paths import AllowedFolder
 from app.voice.base import Transcriber
 from app.voice.whisper import WhisperTranscriber
 
@@ -48,6 +54,7 @@ def create_app(
     provider: ChatProvider | None = None,
     audit: AuditLog | None = None,
     transcriber: Transcriber | None = None,
+    launcher: Callable[[str], None] = apps.launch,
 ) -> FastAPI:
     owned_client: httpx.AsyncClient | None = None
     if provider is None:
@@ -60,6 +67,9 @@ def create_app(
         settings.jarvis_data_dir, settings.stt_model, settings.stt_threads
     )
     audit_log = audit or AuditLog(settings.jarvis_data_dir / "jarvis.db")
+
+    folder = AllowedFolder(settings.jarvis_allowed_folder)
+    policy = ToolPolicy([*FileTools(folder).tools(), *apps.AppTools(launcher).tools()])
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -75,6 +85,8 @@ def create_app(
     app.state.settings = settings
     app.state.router = ModelRouter(provider)
     app.state.audit = audit_log
+    app.state.agent = Agent(policy, audit_log)
+    app.state.folder = folder
     app.state.transcriber = transcriber
     app.state.sessions = SessionStore()
     app.state.policy = AccessPolicy(token, settings.jarvis_port)
@@ -94,6 +106,7 @@ def create_app(
 
     app.include_router(chat_api.router)
     app.include_router(audit_api.router)
+    app.include_router(activity_api.router)
     app.include_router(voice_api.router)
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 

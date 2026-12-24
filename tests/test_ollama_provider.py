@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from app.model.base import ChatMessage, ProviderError
+from app.model.base import ChatMessage, ProviderError, ToolCall
 from app.model.ollama import OllamaProvider
 
 pytestmark = pytest.mark.anyio
@@ -23,7 +23,18 @@ CHAT_OK = {
 }
 
 
-def provider_with(handler) -> OllamaProvider:
+def provider_with(handler, entry: dict | None = None) -> OllamaProvider:
+    """`handler` answers /api/chat. The model list is answered here: chat checks it first."""
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": MODEL, **(entry or {})}]})
+        return handler(request)
+
+    return raw_provider(route)
+
+
+def raw_provider(handler) -> OllamaProvider:
     return OllamaProvider(BASE, MODEL, httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
 
@@ -60,7 +71,7 @@ async def test_check_reports_missing_model_with_pull_command() -> None:
         return httpx.Response(200, json={"models": [{"name": "qwen3:4b"}]})
 
     with pytest.raises(ProviderError) as info:
-        await provider_with(handler).check()
+        await raw_provider(handler).check()
     assert info.value.code == "model_missing"
     assert "ollama pull qwen3:1.7b" in info.value.message
 
@@ -70,7 +81,55 @@ async def test_check_passes_when_model_present() -> None:
         assert request.url.path == "/api/tags"
         return httpx.Response(200, json={"models": [{"name": MODEL}]})
 
-    await provider_with(handler).check()
+    await raw_provider(handler).check()
+
+
+@pytest.mark.parametrize(
+    "remote", [{"remote_host": "https://ollama.com"}, {"remote_model": "big-model"}]
+)
+async def test_model_on_ollamas_cloud_gets_nothing(remote: dict) -> None:
+    """Ollama on localhost can still forward to its cloud, so the message must not be sent."""
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=CHAT_OK)
+
+    with pytest.raises(ProviderError) as info:
+        await provider_with(handler, entry=remote).chat(MESSAGES)
+    assert info.value.code == "not_local"
+    assert sent == []
+
+
+async def test_tool_request_and_result_format() -> None:
+    seen: list[dict] = []
+    call = {"function": {"name": "read_file", "arguments": {"path": "a.txt"}}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        message = {"role": "assistant", "content": "", "tool_calls": [call]}
+        return httpx.Response(200, json={"message": message})
+
+    tools = [{"type": "function", "function": {"name": "read_file"}}]
+    history = [
+        *MESSAGES,
+        ChatMessage("assistant", "", tool_calls=(ToolCall("read_file", {"path": "a.txt"}),)),
+        ChatMessage("tool", "{}", tool_name="read_file"),
+    ]
+    result = await provider_with(handler).chat(history, tools=tools)
+
+    assert result.tool_calls == (ToolCall("read_file", {"path": "a.txt"}),)
+    assert seen[0]["tools"] == tools
+    assert seen[0]["options"]["num_ctx"] == 8192
+    assert seen[0]["messages"][2]["tool_calls"] == [call]
+    assert seen[0]["messages"][3] == {"role": "tool", "content": "{}", "tool_name": "read_file"}
+
+
+async def test_malformed_tool_call_is_a_clear_error() -> None:
+    bad = {"message": {"role": "assistant", "content": "", "tool_calls": [{"nope": 1}]}}
+    with pytest.raises(ProviderError) as info:
+        await provider_with(lambda r: httpx.Response(200, json=bad)).chat(MESSAGES)
+    assert info.value.code == "bad_response"
 
 
 async def test_chat_404_means_model_missing() -> None:

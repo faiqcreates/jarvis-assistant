@@ -2,7 +2,7 @@
 
 import asyncio
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from app.audit import AuditLog
 from app.config import Settings
 from app.main import create_app
-from app.model.base import ChatMessage, ChatResult, ProviderError, Usage
+from app.model.base import ChatMessage, ChatResult, ProviderError, ToolCall, Usage
 from app.voice.base import VoiceError
 
 TOKEN = secrets.token_urlsafe(32)
@@ -32,6 +32,7 @@ ENV_VARS = (
     "JARVIS_REQUEST_TIMEOUT",
     "STT_MODEL",
     "STT_THREADS",
+    "JARVIS_ALLOWED_FOLDER",
 )
 
 
@@ -65,6 +66,7 @@ class FakeProvider:
         error: ProviderError | None = None,
         block: bool = False,
         rate_limit: dict[str, str] | None = None,
+        script: list[ToolCall | list[ToolCall]] | None = None,
     ) -> None:
         self.name = name
         self.model = "fake-model"
@@ -73,6 +75,8 @@ class FakeProvider:
         self.error = error
         self.block = block
         self.rate_limit = rate_limit or {}
+        self.script = list(script or [])  # tool requests to make, one step at a time
+        self.offered: list[list[str]] = []  # names of the tools offered in each call
         self.calls: list[list[ChatMessage]] = []
         self.started = asyncio.Event()
         self.release = asyncio.Event()
@@ -81,8 +85,9 @@ class FakeProvider:
     async def check(self) -> None:
         return None
 
-    async def chat(self, messages: list[ChatMessage]) -> ChatResult:
+    async def chat(self, messages: list[ChatMessage], tools: list | None = None) -> ChatResult:
         self.calls.append(list(messages))
+        self.offered.append([t["function"]["name"] for t in tools or []])
         self.started.set()
         if self.block:
             try:
@@ -92,8 +97,13 @@ class FakeProvider:
                 raise
         if self.error is not None:
             raise self.error
+        wanted: tuple[ToolCall, ...] = ()
+        if self.script and tools:
+            step = self.script.pop(0)
+            wanted = (step,) if isinstance(step, ToolCall) else tuple(step)
         return ChatResult(
-            text=self.reply,
+            text="" if wanted else self.reply,
+            tool_calls=wanted,
             provider=self.name,
             model=self.model,
             usage=Usage(prompt_tokens=5, completion_tokens=7),
@@ -135,10 +145,15 @@ class FakeTranscriber:
         return self.text
 
 
+def no_launch(exe: str) -> None:
+    raise AssertionError(f"a test tried to start {exe}")
+
+
 def build_app(
     tmp_path: Path,
     provider: FakeProvider,
     transcriber: FakeTranscriber | None = None,
+    launcher: Callable[[str], None] | None = None,
     **settings: object,
 ) -> tuple[FastAPI, AuditLog]:
     audit = AuditLog(tmp_path / "jarvis.db")
@@ -148,6 +163,7 @@ def build_app(
         provider=provider,
         audit=audit,
         transcriber=transcriber or FakeTranscriber(),
+        launcher=launcher or no_launch,
     )
     return app, audit
 
