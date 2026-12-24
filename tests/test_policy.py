@@ -12,6 +12,7 @@ from app.tools.paths import AllowedFolder
 
 pytestmark = pytest.mark.anyio
 
+CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
 TOOLS = [*FileTools(AllowedFolder("")).tools(), *apps.AppTools(lambda exe: None).tools()]
 POLICY = ToolPolicy(TOOLS)
 
@@ -35,7 +36,13 @@ def test_app_named_by_the_user_is_allowed(message: str) -> None:
 @pytest.mark.parametrize(
     "app",
     [
-        "chrome",
+        "firefox",
+        "chrome.exe",
+        "chrome https://example.com",
+        "chrome --incognito",
+        "google.com",
+        "https://example.com",
+        CHROME,
         "cmd",
         "powershell",
         "notepad.exe",
@@ -52,6 +59,44 @@ def test_unknown_app(app: str) -> None:
 def test_app_the_user_did_not_name() -> None:
     assert refused("open_app", {"app": "calculator"}, context("open notepad")) == "not_requested"
     assert refused("open_app", {"app": "calculator"}, context("calculate 2+2")) == "not_requested"
+
+
+@pytest.mark.parametrize("app", ["chrome", "Chrome", "google chrome"])
+@pytest.mark.parametrize("message", ["Open Chrome.", "please launch google chrome", "chrome!"])
+def test_chrome_named_by_the_user_is_allowed(app: str, message: str) -> None:
+    assert POLICY.check("open_app", {"app": app}, context(message))[0].name == "open_app"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "open the browser",
+        "open google",
+        "open chromebook.txt",
+        "open chrome.example.com",
+        "open https://example.com/chrome",
+        "open chrome://settings",
+        "read chrome.txt",
+        "thanks",
+    ],
+)
+def test_chrome_not_named_by_the_user(message: str) -> None:
+    assert refused("open_app", {"app": "chrome"}, context(message)) == "not_requested"
+
+
+def test_notepad_plus_plus_is_not_notepad() -> None:
+    assert refused("open_app", {"app": "notepad"}, context("open Notepad++")) == "not_requested"
+
+
+def test_chrome_takes_no_url_or_other_argument() -> None:
+    for extra in ({"url": "https://example.com"}, {"args": ["--incognito"]}):
+        arguments = {"app": "chrome", **extra}
+        assert refused("open_app", arguments, context("open chrome")) == "bad_arguments"
+
+
+def test_no_chrome_after_file_content() -> None:
+    ctx = context("read notes.txt then open chrome", untrusted_seen=True)
+    assert refused("open_app", {"app": "chrome"}, ctx) == "after_file_content"
 
 
 def test_no_app_after_file_content_even_if_named() -> None:
@@ -95,12 +140,21 @@ def test_tools_that_need_approval_are_neither_offered_nor_run(level: Level) -> N
     assert info.value.code == "needs_approval"
 
 
-async def test_launch_uses_a_fixed_path_without_a_shell(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("name", "path"),
+    [
+        ("notepad", "c:\\windows\\system32\\notepad.exe"),
+        ("calculator", "c:\\windows\\system32\\calc.exe"),
+        ("chrome", CHROME.lower()),
+    ],
+)
+async def test_launch_uses_a_fixed_path_without_a_shell(monkeypatch, name: str, path: str) -> None:
     seen = {}
-    monkeypatch.setenv("SystemRoot", "C:\\evil")
+    for variable in ("SystemRoot", "ProgramFiles", "PATH"):
+        monkeypatch.setenv(variable, "C:\\evil")
     monkeypatch.setattr(apps.subprocess, "Popen", lambda args, **kw: seen.update(args=args, kw=kw))
-    apps.launch(apps.APPS["notepad"].exe)
-    assert [a.lower() for a in seen["args"]] == ["c:\\windows\\system32\\notepad.exe"]
+    apps.launch(apps.APPS[name].exe)
+    assert [a.lower() for a in seen["args"]] == [path]  # and no arguments
     assert "shell" not in seen["kw"]
 
 

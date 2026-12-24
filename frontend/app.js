@@ -116,7 +116,7 @@ async function loadActivity() {
   activityShown = snapshot;
   $("activity-note").textContent = !data.enabled
     ? "Files and apps are off with a cloud model. Set LLM_PROVIDER=ollama in .env to use them."
-    : data.problem || `Files: ${data.folder} (read only). Apps: Notepad, Calculator.`;
+    : `${data.problem || `Files: ${data.folder} (read only).`} Apps: ${data.apps}.`;
   const list = $("activity-items");
   list.replaceChildren();
   for (const item of data.items) {

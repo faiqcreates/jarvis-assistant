@@ -125,3 +125,14 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | Cause | The model copied its earlier sentence. Successful launches now stay in the chat history as real tool steps; file results still don't |
 | Visibility | A request for an app where the model called no tool now gets a panel entry and an audit event. A removed claim is logged as `false_claim`, without its text |
 | Groq | The same check applies, although Groq has no tools |
+
+### Google Chrome added to the allowed apps (2026-12-25, owner's request)
+| Topic | Decision |
+|---|---|
+| Path | Fixed: `C:\Program Files\Google\Chrome\Application\chrome.exe`. Only administrators can change it. A per-user install isn't accepted, because any program could replace it |
+| Arguments | None: no web address, no options, no shell. A request with a URL is refused |
+| When | Same rules as the other apps: your own message must name "Chrome" or "Google Chrome", and not in a message that has looked at files |
+| Naming check | Stricter for all apps: `chrome.example.com` or `chrome://settings` doesn't name Chrome, and "Notepad++" doesn't name Notepad |
+| Accepted risk | Unlike Notepad and Calculator, Chrome goes online and may restore earlier tabs. JARVIS sends it nothing |
+| Websites | The real model opened Chrome for "go to example.com" and then promised to visit the page. Such requests now get a fixed answer that JARVIS can't open websites |
+| One list | The refusal message, prompt and panel take the app names from `APPS` in `app/tools/apps.py` |
