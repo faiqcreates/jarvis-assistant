@@ -16,6 +16,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Local speech to text (about 92 MB). Without it, typed chat still works.
+voice = ["faster-whisper>=1.2.1,<1.3"]
 dev = [
     "pytest>=9.2,<10",
     "ruff==0.17.8",
