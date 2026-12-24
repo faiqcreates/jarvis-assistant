@@ -145,4 +145,5 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | Files that must stay private | `.env`, databases, logs, audio and token files were never committed |
 | Personal data | The five merge commits made on GitHub carry a personal email address as author. All other commits use the GitHub no-reply address. **Decide before making the repo public** |
 | Licence | None yet, so others have no right to reuse the code. The owner decides |
+| README steps | Followed in a fresh copy: install, settings, start, a chat and a refused app all worked. The Python, Git, Ollama and model downloads were not repeated, because they were already on the computer |
 | Still needed | Screenshots, the 10-sentence count, and the owner's approval to merge, tag and publish |

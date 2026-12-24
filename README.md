@@ -21,7 +21,7 @@ A voice-first personal assistant for one user on Windows 11. It runs on your own
 | Needs | About 1.4 GB for the model | Internet and a free API key |
 
 ## Setup
-You need Windows 11 and about 3 GB of free disk space. It was developed on a laptop with an i3-1005G1, 16 GB RAM and no graphics card. Run the commands in PowerShell.
+You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almost 4 GB). It was developed on a laptop with an i3-1005G1, 16 GB RAM and no graphics card. Run the commands in PowerShell.
 
 1. **Install Python 3.12, Git and Ollama**, then close and reopen PowerShell:
    ```powershell
