@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     jarvis_port: int = Field(8765, ge=1024, le=65535)
     jarvis_data_dir: Path = PROJECT_ROOT / "data"
     jarvis_request_timeout: float = Field(120.0, gt=0, le=600)
+    stt_model: Literal["small.en", "base.en"] = "small.en"
+    stt_threads: int = Field(2, ge=1, le=32)
 
     @field_validator("ollama_url")
     @classmethod

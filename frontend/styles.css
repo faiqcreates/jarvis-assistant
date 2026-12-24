@@ -68,6 +68,8 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 .meta { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: var(--muted); }
 
 .state { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.4rem; }
+/* Always in view, so Talk and Stop can be reached in a long chat. */
+.composer { position: sticky; bottom: 0; padding: 0.5rem 0; background: var(--bg); }
 .composer textarea {
   width: 100%;
   font: inherit;
@@ -78,7 +80,19 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
   color: var(--text);
   resize: vertical;
 }
-.actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.state::before {
+  content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.4rem;
+  border-radius: 50%; background: var(--line);
+}
+.state[data-phase="listening"]::before, .state[data-phase="error"]::before { background: var(--danger); }
+.state[data-phase="opening"]::before, .state[data-phase="transcribing"]::before,
+.state[data-phase="thinking"]::before, .state[data-phase="speaking"]::before { background: var(--accent); }
+.state[data-phase="waiting"]::before { background: var(--cloud); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.talk { touch-action: none; user-select: none; }
+.talk[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.talk[aria-pressed="true"] { background: var(--danger); border-color: var(--danger); }
+.switch { margin-left: auto; color: var(--muted); font-size: 0.85rem; }
 
 button {
   font: inherit;

@@ -64,3 +64,30 @@ Risk: Whisper `small` and Ollama models will be slow on this CPU. Measure in Pha
 | Login | Random token per run, printed once in the terminal link, swapped for an HttpOnly SameSite=Strict cookie. The uvicorn access log is off so the token isn't printed again |
 | Access checks | Host must be `127.0.0.1:<port>` or `localhost:<port>`; Origin must match when present and is required for POST |
 | Errors | Clear messages for no internet, invalid key, rate limit (with `retry-after`), timeouts, server errors, Ollama not running and model not downloaded. No automatic retries |
+
+## Phase 2 (2026-12-24)
+
+| Topic | Decision |
+|---|---|
+| Speech model | faster-whisper 1.2.1, `small.en` (English-only `small`), CPU, int8, 2 threads, beam size 5. `base.en` can be set with `STT_MODEL` but isn't downloaded |
+| Speed limit | A sentence of about 6 s must be transcribed in 5 s or less once the model is loaded |
+| Measured on the i3-1005G1 | 5.5 s of audio, median of 3 runs: 3.3 s (2 threads, beam 1), 3.4 s (2, beam 5), 3.4 s (4, beam 1), 3.6 s (4, beam 5). Beam 1: 2.4 s of audio took 3.5 s, 12.8 s took 3.3 s. Load about 2 s. Peak memory 798 MB. Audio was a Windows voice, so this shows speed, not accuracy for a real voice |
+| Dependency | `faster-whisper` in an optional `voice` extra (17 packages, about 92 MB). CI doesn't install it; tests use a fake transcriber |
+| Model download | Only by `python -m app.voice.download`, pinned to an exact revision, into `data/models/`. JARVIS never downloads at runtime |
+| Audio format | The page sends raw 16 kHz 16-bit PCM, at most 30 s, so the server never decodes media files |
+| After talking | Cloud model: the text waits for review. Local model: sent at once, unless a message was already half typed |
+| Spoken replies | Browser `speechSynthesis`, only voices with `localService` true and no "Online" in the name. Only for spoken messages, with a switch |
+| Stop | Silences speech and closes the microphone in the page first, then calls `/api/stop`. A running Whisper pass can't be interrupted; its result is dropped |
+| Bug fixed from Phase 1 | Stop pressed while a reply was arriving showed "Unexpected response (HTTP 200)" instead of "Stopped" |
+
+### Voice review by the owner (2026-12-24)
+| Check | Result |
+|---|---|
+| Real voice | The sentences spoken were heard correctly. How many was not recorded |
+| Spoken replies | Worked |
+| Stop during speech | Worked |
+| All 10 test sentences | **Not completed** |
+| Wi-Fi off test | **Not done** |
+| Delay after releasing the button | Not recorded |
+
+The master plan's "Done when" for this phase (10 test sentences reviewed, stop works during speech) is therefore only partly met: stop is confirmed, the 10-sentence review is still open.

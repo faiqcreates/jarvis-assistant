@@ -14,6 +14,7 @@ from app.audit import AuditLog
 from app.config import Settings
 from app.main import create_app
 from app.model.base import ChatMessage, ChatResult, ProviderError, Usage
+from app.voice.base import VoiceError
 
 TOKEN = secrets.token_urlsafe(32)
 FAKE_KEY = "gsk_FAKE_test_key_not_real_0123456789abcdef"
@@ -29,6 +30,8 @@ ENV_VARS = (
     "JARVIS_PORT",
     "JARVIS_DATA_DIR",
     "JARVIS_REQUEST_TIMEOUT",
+    "STT_MODEL",
+    "STT_THREADS",
 )
 
 
@@ -98,12 +101,53 @@ class FakeProvider:
         )
 
 
+class FakeTranscriber:
+    """Stands in for faster-whisper. Records the audio it was sent."""
+
+    model = "fake-stt"
+
+    def __init__(
+        self,
+        *,
+        text: str = "What is on my list today?",
+        error: VoiceError | None = None,
+        problem: VoiceError | None = None,
+        block: bool = False,
+    ) -> None:
+        self.text = text
+        self.error = error
+        self._problem = problem
+        self.block = block
+        self.calls: list[bytes] = []
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    def problem(self) -> VoiceError | None:
+        return self._problem
+
+    async def transcribe(self, pcm: bytes) -> str:
+        self.calls.append(pcm)
+        self.started.set()
+        if self.block:
+            await self.release.wait()
+        if self.error or self._problem:
+            raise self.error or self._problem
+        return self.text
+
+
 def build_app(
-    tmp_path: Path, provider: FakeProvider, **settings: object
+    tmp_path: Path,
+    provider: FakeProvider,
+    transcriber: FakeTranscriber | None = None,
+    **settings: object,
 ) -> tuple[FastAPI, AuditLog]:
     audit = AuditLog(tmp_path / "jarvis.db")
     app = create_app(
-        make_settings(tmp_path, **settings), token=TOKEN, provider=provider, audit=audit
+        make_settings(tmp_path, **settings),
+        token=TOKEN,
+        provider=provider,
+        audit=audit,
+        transcriber=transcriber or FakeTranscriber(),
     )
     return app, audit
 

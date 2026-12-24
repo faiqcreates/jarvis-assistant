@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import audit as audit_api
 from app.api import chat as chat_api
+from app.api import voice as voice_api
 from app.audit import AuditLog
 from app.config import PROJECT_ROOT, Settings
 from app.model.base import ChatProvider
@@ -28,6 +29,8 @@ from app.security import (
     install_security,
 )
 from app.session import MAX_MESSAGE_CHARS, SessionStore
+from app.voice.base import Transcriber
+from app.voice.whisper import WhisperTranscriber
 
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
@@ -44,6 +47,7 @@ def create_app(
     token: str,
     provider: ChatProvider | None = None,
     audit: AuditLog | None = None,
+    transcriber: Transcriber | None = None,
 ) -> FastAPI:
     owned_client: httpx.AsyncClient | None = None
     if provider is None:
@@ -51,6 +55,10 @@ def create_app(
             timeout=httpx.Timeout(settings.jarvis_request_timeout, connect=10.0)
         )
         provider = build_provider(settings, owned_client)
+    # Cheap to create: the speech model loads on first use.
+    transcriber = transcriber or WhisperTranscriber(
+        settings.jarvis_data_dir, settings.stt_model, settings.stt_threads
+    )
     audit_log = audit or AuditLog(settings.jarvis_data_dir / "jarvis.db")
 
     @asynccontextmanager
@@ -67,6 +75,7 @@ def create_app(
     app.state.settings = settings
     app.state.router = ModelRouter(provider)
     app.state.audit = audit_log
+    app.state.transcriber = transcriber
     app.state.sessions = SessionStore()
     app.state.policy = AccessPolicy(token, settings.jarvis_port)
     app.state.last_rate_limit = {}
@@ -85,6 +94,7 @@ def create_app(
 
     app.include_router(chat_api.router)
     app.include_router(audit_api.router)
+    app.include_router(voice_api.router)
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
