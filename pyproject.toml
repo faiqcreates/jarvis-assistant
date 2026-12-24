@@ -8,7 +8,12 @@ version = "0.0.1"
 description = "Voice-first, local-first personal assistant for Windows 11."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.168.4,<0.169",
+    "uvicorn>=0.58.0,<0.59",
+    "httpx>=0.29.0,<0.30",
+    "pydantic-settings>=2.16.4,<3",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -37,4 +42,5 @@ src = ["backend", "tests"]
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+# Tests use asserts and obviously fake "secrets" (S105/S106).
+"tests/**" = ["S101", "S105", "S106"]

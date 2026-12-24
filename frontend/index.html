@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <h1>JARVIS</h1>
+    <span id="badge" class="badge">Connecting…</span>
+    <nav class="tabs" role="tablist">
+      <button id="tab-chat" class="tab active" role="tab" aria-selected="true" aria-controls="view-chat">Chat</button>
+      <button id="tab-log" class="tab" role="tab" aria-selected="false" aria-controls="view-log">Log</button>
+    </nav>
+  </header>
+
+  <div id="problem" class="problem" role="alert" hidden></div>
+
+  <main>
+    <section id="view-chat" class="view" role="tabpanel" aria-labelledby="tab-chat">
+      <ol id="messages" class="messages" aria-live="polite"></ol>
+      <p id="state" class="state">Ready</p>
+      <form id="chat-form" class="composer">
+        <label for="input" class="visually-hidden">Message</label>
+        <textarea id="input" rows="3" maxlength="4000" placeholder="Type a message. Enter sends, Shift+Enter adds a line." required></textarea>
+        <div class="actions">
+          <button id="send" type="submit">Send</button>
+          <button id="stop" type="button" class="danger" disabled>Stop</button>
+          <button id="reset" type="button" class="secondary">New chat</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="view-log" class="view" role="tabpanel" aria-labelledby="tab-log" hidden>
+      <div class="log-head">
+        <h2>Usage today <small>(UTC)</small></h2>
+        <button id="refresh-log" type="button" class="secondary">Refresh</button>
+      </div>
+      <table class="grid">
+        <thead><tr><th>Provider</th><th>Model</th><th>Requests</th><th>Prompt tokens</th><th>Reply tokens</th></tr></thead>
+        <tbody id="usage-rows"></tbody>
+      </table>
+      <p id="rate-limit" class="muted"></p>
+      <h2>Audit log <small>(metadata only, no message text)</small></h2>
+      <table class="grid">
+        <thead><tr><th>Time (UTC)</th><th>Event</th><th>Status</th><th>Provider</th><th>Model</th><th>Error</th><th>Tokens</th><th>ms</th></tr></thead>
+        <tbody id="audit-rows"></tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>
