@@ -79,3 +79,15 @@ Risk: Whisper `small` and Ollama models will be slow on this CPU. Measure in Pha
 | Spoken replies | Browser `speechSynthesis`, only voices with `localService` true and no "Online" in the name. Only for spoken messages, with a switch |
 | Stop | Silences speech and closes the microphone in the page first, then calls `/api/stop`. A running Whisper pass can't be interrupted; its result is dropped |
 | Bug fixed from Phase 1 | Stop pressed while a reply was arriving showed "Unexpected response (HTTP 200)" instead of "Stopped" |
+
+### Voice review by the owner (2026-12-24)
+| Check | Result |
+|---|---|
+| Real voice | The sentences spoken were heard correctly. How many was not recorded |
+| Spoken replies | Worked |
+| Stop during speech | Worked |
+| All 10 test sentences | **Not completed** |
+| Wi-Fi off test | **Not done** |
+| Delay after releasing the button | Not recorded |
+
+The master plan's "Done when" for this phase (10 test sentences reviewed, stop works during speech) is therefore only partly met: stop is confirmed, the 10-sentence review is still open.
