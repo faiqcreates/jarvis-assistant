@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     jarvis_request_timeout: float = Field(120.0, gt=0, le=600)
     stt_model: Literal["small.en", "base.en"] = "small.en"
     stt_threads: int = Field(2, ge=1, le=32)
+    # Checked by app.tools.paths. A problem turns file tools off; it doesn't stop JARVIS.
+    jarvis_allowed_folder: str = ""
+
+    @field_validator("ollama_model")
+    @classmethod
+    def ollama_model_must_be_local(cls, value: str) -> str:
+        """Early hint only: OllamaProvider.check asks Ollama whether the model is remote."""
+        if value.lower().endswith((":cloud", "-cloud")):
+            raise ValueError("cloud models aren't allowed; choose one that runs on this computer")
+        return value
 
     @field_validator("ollama_url")
     @classmethod

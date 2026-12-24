@@ -1,0 +1,115 @@
+"""The policy layer refuses everything that isn't explicitly allowed."""
+
+from dataclasses import replace
+
+import pytest
+
+from app.policy import ToolPolicy
+from app.tools import apps
+from app.tools.base import Level, ToolError, ToolRefused, TurnContext
+from app.tools.files import FileTools
+from app.tools.paths import AllowedFolder
+
+pytestmark = pytest.mark.anyio
+
+TOOLS = [*FileTools(AllowedFolder("")).tools(), *apps.AppTools(lambda exe: None).tools()]
+POLICY = ToolPolicy(TOOLS)
+
+
+def context(message: str = "open notepad", **changes) -> TurnContext:
+    return replace(TurnContext(user_message=message, provider_is_local=True), **changes)
+
+
+def refused(name: str, arguments: object, ctx: TurnContext | None = None) -> str:
+    with pytest.raises(ToolRefused) as info:
+        POLICY.check(name, arguments, ctx or context())
+    return info.value.code
+
+
+@pytest.mark.parametrize("message", ["Open Notepad", "please start NOTEPAD!", "open note pad"])
+def test_app_named_by_the_user_is_allowed(message: str) -> None:
+    tool, args = POLICY.check("open_app", {"app": "notepad"}, context(message))
+    assert (tool.name, args.app) == ("open_app", "notepad")
+
+
+@pytest.mark.parametrize(
+    "app",
+    [
+        "chrome",
+        "cmd",
+        "powershell",
+        "notepad.exe",
+        "C:\\Windows\\System32\\cmd.exe",
+        "notepad & calc",
+        "notepad secret.txt",
+        "..\\notepad",
+    ],
+)
+def test_unknown_app(app: str) -> None:
+    assert refused("open_app", {"app": app}, context(f"open {app}")) == "unknown_app"
+
+
+def test_app_the_user_did_not_name() -> None:
+    assert refused("open_app", {"app": "calculator"}, context("open notepad")) == "not_requested"
+    assert refused("open_app", {"app": "calculator"}, context("calculate 2+2")) == "not_requested"
+
+
+def test_no_app_after_file_content_even_if_named() -> None:
+    ctx = context("read notes.txt then open notepad", untrusted_seen=True)
+    assert refused("open_app", {"app": "notepad"}, ctx) == "after_file_content"
+
+
+@pytest.mark.parametrize("name", ["run_shell", "delete_file", "OPEN_APP", "", "__class__"])
+def test_unknown_tool(name: str) -> None:
+    assert refused(name, {}) == "unknown_tool"
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("open_app", {}),
+        ("open_app", None),
+        ("open_app", "notepad"),
+        ("open_app", {"app": ["notepad"]}),
+        ("open_app", {"app": "notepad", "args": "C:\\secret.txt"}),
+        ("read_file", {"path": 5}),
+        ("read_file", {"path": "a.txt", "folder": "C:\\"}),
+        ("search_files", {"query": "x" * 201}),
+    ],
+)
+def test_bad_arguments(name: str, arguments: object) -> None:
+    assert refused(name, arguments) == "bad_arguments"
+
+
+@pytest.mark.parametrize("name", ["search_files", "read_file", "open_app"])
+def test_every_tool_refused_for_a_cloud_model(name: str) -> None:
+    assert refused(name, {}, context(provider_is_local=False)) == "local_only"
+
+
+@pytest.mark.parametrize("level", [Level.DRAFT, Level.APPROVE])
+def test_tools_that_need_approval_are_neither_offered_nor_run(level: Level) -> None:
+    policy = ToolPolicy([replace(TOOLS[0], level=level)])
+    assert policy.schemas() == []
+    with pytest.raises(ToolRefused) as info:
+        policy.check("search_files", {"query": "x"}, context())
+    assert info.value.code == "needs_approval"
+
+
+async def test_launch_uses_a_fixed_path_without_a_shell(monkeypatch) -> None:
+    seen = {}
+    monkeypatch.setenv("SystemRoot", "C:\\evil")
+    monkeypatch.setattr(apps.subprocess, "Popen", lambda args, **kw: seen.update(args=args, kw=kw))
+    apps.launch(apps.APPS["notepad"].exe)
+    assert [a.lower() for a in seen["args"]] == ["c:\\windows\\system32\\notepad.exe"]
+    assert "shell" not in seen["kw"]
+
+
+async def test_app_that_will_not_start() -> None:
+    def fail(exe: str) -> None:
+        raise FileNotFoundError(exe)
+
+    tool = apps.AppTools(fail).tools()[0]
+    with pytest.raises(ToolError) as info:
+        await tool.run(apps.OpenAppArgs(app="notepad"), context())
+    assert info.value.code == "not_started"
+    assert not isinstance(info.value, ToolRefused)
