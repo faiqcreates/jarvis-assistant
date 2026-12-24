@@ -85,7 +85,7 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
 
 **Voice**
 - English only, up to 30 seconds per recording. Transcription takes about 3 to 4 seconds on the laptop above.
-- The owner's spoken sentences, spoken replies and use without Wi-Fi all worked. That was an informal check, not an accuracy measurement.
+- In the owner's test, 10 out of 10 spoken sentences were right, and spoken replies and use without Wi-Fi worked. That is one person and a small test, not an accuracy measurement.
 - If it is too slow, set `STT_MODEL=base.en` in `.env` and repeat the speech download.
 
 **Not included yet:** email, calendar, client records, wake word and an installer. See the [execution plan](docs/PLAN.md).

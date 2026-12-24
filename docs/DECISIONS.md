@@ -83,20 +83,20 @@ Risk: Whisper `small` and Ollama models will be slow on this CPU. Measure in Pha
 ### Voice review by the owner (2026-12-24, updated 2026-12-25)
 | Check | Result |
 |---|---|
-| Real voice | Worked: the sentences spoken were heard correctly. The number was not given |
+| Real voice | Worked: the sentences spoken were heard correctly |
 | Spoken replies | Worked |
 | Stop during speech | Worked |
 | Wi-Fi off test | **Passed**: voice also worked with Wi-Fi off |
-| All 10 test sentences | **Not confirmed**: no exact count was given |
+| All 10 test sentences | **Passed**: 10 out of 10 were right, reported by the owner on 2026-12-25 |
 | Delay after releasing the button | Not recorded |
 
-The master plan's "Done when" for this phase (10 test sentences reviewed, stop works during speech) is therefore only partly met: stop is confirmed, but a review of 10 sentences is not.
+The master plan's "Done when" for this phase (10 test sentences reviewed, stop works during speech) is therefore met.
 
 ## Phase 3 (2026-12-24)
 
 | Topic | Decision |
 |---|---|
-| Release gate | **Do not tag `v0.1.0` until the 10 voice sentences and the Wi-Fi off test from Phase 2 are done** (owner's instruction). Wi-Fi off: passed 2026-12-25. 10 sentences: not confirmed, so the gate is still open |
+| Release gate | **Do not tag `v0.1.0` until the 10 voice sentences and the Wi-Fi off test from Phase 2 are done** (owner's instruction). Wi-Fi off: passed 2026-12-25. 10 sentences: passed 2026-12-25 (10 out of 10). Both conditions are met; tagging still needs the owner's approval |
 | Dependencies | `pypdf`, `openpyxl` (brings `et-xmlfile`) and `defusedxml`. DOCX is read with Python's `zipfile` and `defusedxml`, which avoids `python-docx` and `lxml` |
 | Groq | No tools at all, including apps. The Groq provider also refuses tool requests and tool results itself |
 | Local means local | Ollama can forward a model to its cloud. Before every request JARVIS checks `/api/tags` and refuses a model that has `remote_host` or `remote_model` |
@@ -146,4 +146,4 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | Personal data | The five merge commits made on GitHub carry a personal email address as author. All other commits use the GitHub no-reply address. **Decide before making the repo public** |
 | Licence | None yet, so others have no right to reuse the code. The owner decides |
 | README steps | Followed in a fresh copy: install, settings, start, a chat and a refused app all worked. The Python, Git, Ollama and model downloads were not repeated, because they were already on the computer |
-| Still needed | Screenshots, the 10-sentence count, and the owner's approval to merge, tag and publish |
+| Still needed | Screenshots, and the owner's approval to merge, tag and publish |
