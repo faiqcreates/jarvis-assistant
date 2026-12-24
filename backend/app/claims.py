@@ -1,6 +1,6 @@
 """Makes sure a reply about opening apps matches what really happened.
 
-The model's words are never evidence. A small model may say "Chrome has been started" without
+The model's words are never evidence. A small model may say "Firefox has been started" without
 calling any tool. So the statement about an app is always written here, from the results of
 `open_app` in the same turn, and the model's own claims are removed:
 
@@ -14,17 +14,17 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.tools.apps import APPS
+from app.tools.apps import APPS, titles
 
 ALLOWED_NAMES = {name: app.title for app in APPS.values() for name in app.spoken}
 ALLOWED_TITLES = [app.title for app in APPS.values()]
-ALLOWED_TEXT = "Allowed apps: " + " and ".join(ALLOWED_TITLES) + "."
+ALLOWED_TEXT = f"Allowed apps: {titles()}."
 
 # Names that are clearly apps. Only used to understand text; opening is decided by the policy.
 APP_NAMES = {
     *ALLOWED_NAMES,
     *(
-        "chrome,google chrome,firefox,microsoft edge,brave,opera,spotify,microsoft word,excel,"
+        "firefox,mozilla firefox,microsoft edge,brave,opera,spotify,microsoft word,excel,"
         "powerpoint,outlook,onenote,microsoft teams,cmd,cmd.exe,command prompt,powershell,"
         "windows terminal,vs code,vscode,visual studio,visual studio code,file explorer,"
         "task manager,registry editor,regedit,control panel,discord,whatsapp,telegram,skype,steam,"
@@ -60,6 +60,11 @@ FILE_LIKE = re.compile(
     r"slides?|pictures?|photos?|emails?|it|them|that|this)\b",
     re.I,
 )
+WEB_ADDRESS = re.compile(r"https?:/|\bwww\.|\b[\w-]+\.(?:com|org|net|io|gov|edu|pk)\b", re.I)
+GO_TO = re.compile(r"^(?:go to|visit|navigate to|browse to)\s+\S", re.I)
+# "Chrome with example.com", "Chrome to read the news": the app, then something more.
+APP_THEN_MORE = re.compile(rf"^({_any_of(APP_NAMES)})\s+(?:to|with|at|on|using)\s+(.+)$", re.I)
+NO_WEBSITES = "JARVIS can't open websites or control the browser."
 THANKS = re.compile(r"^(?:thanks|thank you|cheers)$", re.I)
 OPEN_WORD = r"(?:open(?:ed)?(?![- ]source)|launch(?:ed)?|start(?:ed)?|running)"
 STATUS_QUESTION = re.compile(
@@ -76,6 +81,7 @@ STATUS_QUESTION = re.compile(
 class Request:
     apps: tuple[str, ...]  # as the user named them
     only_apps: bool  # nothing else was asked
+    website: bool = False  # a web page was asked for, which JARVIS can't open
 
 
 def _target(text: str) -> str:
@@ -88,15 +94,30 @@ def _target(text: str) -> str:
 def app_request(message: str) -> Request:
     """Find "open X" style commands in the user's own message."""
     apps: list[str] = []
-    other = False
+    other = website = False
     after_app = False
-    for part in re.split(r"[!?;,:\n]+|\.(?=\s|$)|\b(?:and|then|plus|or)\b", message, flags=re.I):
+    for part in re.split(
+        r"[!?;,\n]+|:(?!/)|\.(?=\s|$)|\b(?:and|then|plus|or)\b", message, flags=re.I
+    ):
         clause = LEAD_IN.sub("", part.strip()).strip()
         if not clause or THANKS.match(clause):
             continue
         strong, weak = STRONG.match(clause), WEAK.match(clause)
         found = strong or weak
         target = _target(found.group(1)) if found else _target(clause)
+        more = APP_THEN_MORE.match(target) if found else None
+        if more:
+            target = more.group(1)
+            if WEB_ADDRESS.search(more.group(2)):
+                website = True
+            else:
+                other = True
+        elif WEB_ADDRESS.search(clause) and (found or GO_TO.match(clause)):
+            website = True
+            continue
+        elif apps and GO_TO.match(clause):  # "open Chrome and go to the news"
+            website = True
+            continue
         name = re.sub(r"^an?\s+", "", target.lower())
         known = name in APP_NAMES or name in UNCLEAR_NAMES
         looks_like_app = (
@@ -112,7 +133,7 @@ def app_request(message: str) -> Request:
         else:
             other = True
             after_app = False
-    return Request(tuple(dict.fromkeys(apps)), bool(apps) and not other)
+    return Request(tuple(dict.fromkeys(apps)), (bool(apps) or website) and not other, website)
 
 
 # ---------- What does the reply claim? ----------
@@ -152,7 +173,7 @@ def _claims(sentence: str, about_apps: bool) -> bool:
             return False
         if not mentions and (not FIRST_PERSON.search(sentence) or FILE_LIKE.search(sentence)):
             return False
-    # A "not" only covers its own clause: "Chrome is open, but not Notepad" is still a claim.
+    # A "not" only covers its own clause: "Firefox is open, but not Notepad" is still a claim.
     for clause in re.split(r"[,;:]|\b(?:but|and|so)\b|\s[-\u2013\u2014]\s", sentence):
         found = DONE.search(clause) or (DONE_LOOSE.search(clause) if about_apps else None)
         if found and not NOT_A_CLAIM.search(clause[: found.end()]):
@@ -231,13 +252,16 @@ def check_reply(
                 not_called.append((name, "no_tool_call", text))
         lines.append(text)
 
+    if request.website:
+        lines.append(NO_WEBSITES)
+
     # The model asked for an app that the user's message doesn't clearly name.
     if not lines:
         failed = next((o for o in outcomes if not o.ok), None)
         if failed:
             lines.append(f"No app was opened. {failed.message}")
 
-    about_apps = bool(request.apps or outcomes or asked_status)
+    about_apps = bool(request.apps or request.website or outcomes or asked_status)
     rest = remove_claims(reply, about_apps)
     removed = rest != reply
     if request.only_apps or asked_status:

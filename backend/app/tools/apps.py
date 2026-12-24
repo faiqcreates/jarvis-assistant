@@ -16,14 +16,28 @@ from app.tools.base import Level, Tool, ToolArgs, ToolError, ToolRefused, ToolRe
 @dataclass(frozen=True)
 class App:
     title: str
-    exe: str  # file name inside the Windows system folder
+    exe: str  # full path, or a file name inside the Windows system folder
     spoken: tuple[str, ...]  # how the user may name it
 
 
 APPS = {
     "notepad": App("Notepad", "notepad.exe", ("notepad", "note pad")),
     "calculator": App("Calculator", "calc.exe", ("calculator", "calc")),
+    "chrome": App(
+        "Google Chrome",
+        # The normal install for all users. Only administrators can change files there. The
+        # per-user install is not accepted, because any program could replace that file.
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        ("google chrome", "chrome"),
+    ),
 }
+BY_NAME = {name: app for app in APPS.values() for name in app.spoken}
+
+
+def titles(last: str = "and") -> str:
+    """The allowed apps as text, for example "Notepad, Calculator and Google Chrome"."""
+    *first, final = [app.title for app in APPS.values()]
+    return f"{', '.join(first)} {last} {final}"
 
 
 class OpenAppArgs(ToolArgs):
@@ -33,11 +47,15 @@ class OpenAppArgs(ToolArgs):
 
 
 def _find(name: str) -> App:
-    app = APPS.get(name.strip().lower())
+    app = BY_NAME.get(name.strip().lower())
     if app is None:
-        titles = " and ".join(a.title for a in APPS.values())
-        raise ToolRefused("unknown_app", f"That app is not allowed. Allowed apps: {titles}.")
+        raise ToolRefused("unknown_app", f"That app is not allowed. Allowed apps: {titles()}.")
     return app
+
+
+def _names(message: str, name: str) -> bool:
+    """True if the message names the app itself, not a web address, path or "Notepad++"."""
+    return bool(re.search(rf"(?<![\w./\\-]){re.escape(name)}(?![\w+/\\-]|\.\w|:/)", message))
 
 
 def guard(args: OpenAppArgs, context: TurnContext) -> None:
@@ -47,7 +65,7 @@ def guard(args: OpenAppArgs, context: TurnContext) -> None:
             "after_file_content", "Apps can't be opened after reading files in the same message."
         )
     message = context.user_message.lower()
-    if not any(re.search(rf"\b{re.escape(name)}\b", message) for name in app.spoken):
+    if not any(_names(message, name) for name in app.spoken):
         raise ToolRefused("not_requested", f"Your message didn't ask for {app.title}.")
 
 
@@ -60,10 +78,10 @@ def system_folder() -> Path:
 
 
 def launch(exe: str) -> None:
-    folder = system_folder()
+    path = Path(exe) if Path(exe).is_absolute() else system_folder() / exe
     subprocess.Popen(  # noqa: S603 - fixed path from APPS, no arguments, no shell
-        [str(folder / exe)],
-        cwd=folder,
+        [str(path)],
+        cwd=path.parent,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

@@ -2,7 +2,7 @@
 
 A voice-first desktop assistant for Windows 11 that answers questions, reads approved files, summarizes email and calendar, and acts only with your permission.
 
-> **Status:** Phase 3 (files and apps). Typed or push-to-talk chat with Groq or a local Ollama model, spoken replies, and, with the local model only, read-only file search in one folder and opening Notepad or Calculator. No email yet.
+> **Status:** Phase 3 (files and apps). Typed or push-to-talk chat with Groq or a local Ollama model, spoken replies, and, with the local model only, read-only file search in one folder and opening Notepad, Calculator or Google Chrome. No email yet.
 
 ## Principles
 - Read-only by default. Access is limited to allow-listed folders and apps.
@@ -70,8 +70,9 @@ Always install with `.venv\Scripts\python -m pip`, never the global `pip`.
 - Reads PDF, DOCX, XLSX, CSV, TXT and Markdown inside the one allowed folder, up to 10 MB per file. Nothing is ever changed or deleted.
 - Only the start of a long file is read (about 6,000 characters, 8,000 per message). The panel says when text was cut. Scanned PDFs have no text to read.
 - Shortcuts, junctions and hard links in the folder are refused, because they can lead outside it.
-- Apps: Notepad and Calculator only, and only when your own message names them. They can't be opened in a message that has already looked at files.
+- Apps: Notepad, Calculator and Google Chrome only, and only when your own message names them. They can't be opened in a message that has already looked at files.
 - With Groq these tools are off, so file contents never go to the cloud. Ollama's cloud-hosted models are refused too.
+- Chrome opens as it would from its icon, so it may restore your last tabs. JARVIS can't choose a web page or see what's in Chrome. It must be the normal install in `C:\Program Files`.
 - What JARVIS says about opening an app comes from the actual result, not from the model. Any other app gets "not allowed" and the list of allowed apps.
 - The local model is small and can misread a file. The Tool activity panel shows what was really read or opened.
 
