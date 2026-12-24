@@ -2,6 +2,8 @@
 
 A voice-first personal assistant for one user on Windows 11. It runs on your own computer: talk or type, hear the answer, search one folder of files, and open a few approved apps.
 
+![JARVIS opens Notepad, then refuses Firefox because it is not an allowed app](docs/images/refused.png)
+
 **Version 0.1.0.** This is a student project and an early release. Use made-up data while you try it.
 
 ## Features
