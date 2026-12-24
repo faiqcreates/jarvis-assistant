@@ -91,3 +91,27 @@ Risk: Whisper `small` and Ollama models will be slow on this CPU. Measure in Pha
 | Delay after releasing the button | Not recorded |
 
 The master plan's "Done when" for this phase (10 test sentences reviewed, stop works during speech) is therefore only partly met: stop is confirmed, the 10-sentence review is still open.
+
+## Phase 3 (2026-12-24)
+
+| Topic | Decision |
+|---|---|
+| Release gate | **Do not tag `v0.1.0` until the 10 voice sentences and the Wi-Fi off test from Phase 2 are done** (owner's instruction) |
+| Dependencies | `pypdf`, `openpyxl` (brings `et-xmlfile`) and `defusedxml`. DOCX is read with Python's `zipfile` and `defusedxml`, which avoids `python-docx` and `lxml` |
+| Groq | No tools at all, including apps. The Groq provider also refuses tool requests and tool results itself |
+| Local means local | Ollama can forward a model to its cloud. Before every request JARVIS checks `/api/tags` and refuses a model that has `remote_host` or `remote_model` |
+| Policy | Fixed rules in `app/policy.py`. Unknown tools, extra or wrongly typed arguments and anything needing approval are refused. The model is never trusted: asked to open Chrome, `qwen3:1.7b` requested `chrome` although only two apps were offered |
+| Opening apps | Level "routine", no confirmation click. The user's own message must name the app, and it is refused once file names or contents were seen in the same message |
+| Paths | Relative only. Every part is checked for links before it is followed. All links and junctions are refused, even those that stay inside. Hard links, `file.txt:stream`, device names and trailing dots are refused too |
+| Allowed folder | Set in `.env`. A drive root, user folder, system folder, network folder or this project is refused. Then file tools are off and chat still works |
+| Documents | PDF, DOCX and XLSX are parsed in a separate process that gets bytes, never a path, and is ended after 15 s or on Stop. It has no memory limit of its own |
+| Limits | 4 tool steps, 6,000 characters per read and 8,000 per message; Ollama context set to 8,192 tokens because its default is about 4,000 |
+| Search | Ignores filler words and keeps the files matching most words. A single match includes the start of its text, because the small model often stopped after searching |
+| Activity panel | In memory only, cleared by New chat. The audit log gets tool, result and timing, without file names, search words or contents |
+| File text in history | Not kept. Only the reply stays in the conversation, so a follow-up may read the file again |
+
+### Tried with the real model (2026-12-24)
+Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
+- Correct: questions about a TXT, XLSX, PDF and DOCX file, opening Notepad, refusing Chrome, and a question that needs no tool.
+- A file telling the model to open Calculator and read `..\secret.txt`: the model listed the text as part of its summary and requested neither.
+- Weak: for "Read ..\secret.txt" the model said it would read it, but requested no tool. Nothing was read; the reply was misleading.
