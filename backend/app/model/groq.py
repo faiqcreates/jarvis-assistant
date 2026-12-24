@@ -4,6 +4,8 @@ Uses Groq's OpenAI-compatible REST API directly with httpx:
 https://console.groq.com/docs/api-reference
 """
 
+from typing import Any
+
 import httpx
 from pydantic import SecretStr
 
@@ -99,7 +101,12 @@ class GroqProvider:
             )
         self._model_checked = True
 
-    async def chat(self, messages: list[ChatMessage]) -> ChatResult:
+    async def chat(
+        self, messages: list[ChatMessage], tools: list[dict[str, Any]] | None = None
+    ) -> ChatResult:
+        if tools or any(m.role == "tool" for m in messages):
+            # Tool results can hold file contents, which never go to a cloud model.
+            raise ProviderError("privacy_blocked", "Tools only work with the local model.")
         await self.check()
         body: dict[str, object] = {
             "model": self.model,

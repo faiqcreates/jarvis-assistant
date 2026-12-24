@@ -2,7 +2,7 @@
 
 A voice-first desktop assistant for Windows 11 that answers questions, reads approved files, summarizes email and calendar, and acts only with your permission.
 
-> **Status:** Phase 2 (voice). Typed or push-to-talk chat with Groq or a local Ollama model, spoken replies, audit log and usage counter. No files or email yet.
+> **Status:** Phase 3 (files and apps). Typed or push-to-talk chat with Groq or a local Ollama model, spoken replies, and, with the local model only, read-only file search in one folder and opening Notepad or Calculator. No email yet.
 
 ## Principles
 - Read-only by default. Access is limited to allow-listed folders and apps.
@@ -14,8 +14,8 @@ A voice-first desktop assistant for Windows 11 that answers questions, reads app
 ## MVP (v0.1)
 - [x] Typed chat with a hosted or local model
 - [x] Push-to-talk speech input and spoken replies, with a stop button
-- [ ] Read-only search of one test folder
-- [x] Audit log (tool activity panel comes in Phase 3)
+- [x] Read-only search of one test folder
+- [x] Audit log and tool activity panel
 
 ## Stack
 | Layer | Choice |
@@ -57,13 +57,23 @@ Always install with `.venv\Scripts\python -m pip`, never the global `pip`.
 4. Talk: hold **Hold to talk** (or hold Space while it is focused), wait for **Listening**, speak, then release.
    - With Groq, the text waits in the message box so you can check it before it goes to the cloud. With Ollama, it is sent straight away.
    - Replies to spoken messages are read aloud. Turn this off with **Speak replies**. Stop and Esc also stop recording and speech.
-5. Press Ctrl+C in the terminal to stop JARVIS.
+5. Files and apps (local model only): in `.env`, set `LLM_PROVIDER=ollama` and `JARVIS_ALLOWED_FOLDER=C:\JarvisTest`, then restart JARVIS. Try "Summarize notes.txt", "Which file mentions the budget?" or "Open Notepad". **Tool activity** shows each step and anything refused.
+6. Press Ctrl+C in the terminal to stop JARVIS.
 
 ### What to expect
 - The badge at the top shows where your messages go: "Cloud (Groq): synthetic data only" or "Local (Ollama)". With Groq, don't type private details.
 - Groq's free plan is rate limited (for `openai/gpt-oss-20b` in December 2026: 100 requests a day, 8,000 tokens a minute; check yours at https://console.groq.com/settings/limits). JARVIS shows when to try again.
 - The audit log (`data/jarvis.db`) stores metadata only: time, provider, model, result, token counts and timing. It never stores message text.
 - Conversations live in memory only and are gone when JARVIS stops.
+
+### Files and apps
+- Reads PDF, DOCX, XLSX, CSV, TXT and Markdown inside the one allowed folder, up to 10 MB per file. Nothing is ever changed or deleted.
+- Only the start of a long file is read (about 6,000 characters, 8,000 per message). The panel says when text was cut. Scanned PDFs have no text to read.
+- Shortcuts, junctions and hard links in the folder are refused, because they can lead outside it.
+- Apps: Notepad and Calculator only, and only when your own message names them. They can't be opened in a message that has already looked at files.
+- With Groq these tools are off, so file contents never go to the cloud. Ollama's cloud-hosted models are refused too.
+- What JARVIS says about opening an app comes from the actual result, not from the model. Any other app gets "not allowed" and the list of allowed apps.
+- The local model is small and can misread a file. The Tool activity panel shows what was really read or opened.
 
 ### Voice
 - English only, up to 30 seconds per recording. On an i3-1005G1, transcription takes about 3 to 4 seconds; the first one after starting also loads the model (about 2 s).

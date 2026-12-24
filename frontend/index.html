@@ -23,6 +23,11 @@
   <main>
     <section id="view-chat" class="view" role="tabpanel" aria-labelledby="tab-chat">
       <ol id="messages" class="messages" aria-live="polite"></ol>
+      <aside class="activity" aria-labelledby="activity-title">
+        <h2 id="activity-title">Tool activity</h2>
+        <p id="activity-note" class="muted"></p>
+        <ol id="activity-items" class="activity-items" aria-live="polite" tabindex="0" aria-labelledby="activity-title"></ol>
+      </aside>
       <form id="chat-form" class="composer">
         <p id="state" class="state" role="status" data-phase="ready">Ready</p>
         <label for="input" class="visually-hidden">Message</label>
@@ -50,7 +55,7 @@
       <p id="rate-limit" class="muted"></p>
       <h2>Audit log <small>(metadata only, no message text)</small></h2>
       <table class="grid">
-        <thead><tr><th>Time (UTC)</th><th>Event</th><th>Status</th><th>Provider</th><th>Model</th><th>Error</th><th>Tokens</th><th>ms</th></tr></thead>
+        <thead><tr><th>Time (UTC)</th><th>Event</th><th>Status</th><th>Provider</th><th>Model</th><th>Error</th><th>Tokens</th><th>ms</th><th>Detail</th></tr></thead>
         <tbody id="audit-rows"></tbody>
       </table>
     </section>

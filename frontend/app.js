@@ -104,6 +104,57 @@ async function loadVoice() {
   setPhase(phase);
 }
 
+const TOOL_NAMES = { search_files: "Search files", read_file: "Read file", open_app: "Open app" };
+const TOOL_STATUS = { running: "Running…", ok: "Done", refused: "Refused", error: "Failed", cancelled: "Stopped" };
+let activityShown = "";
+
+async function loadActivity() {
+  const { ok, data } = await api("/api/activity");
+  if (!ok) return;
+  const snapshot = JSON.stringify(data);
+  if (snapshot === activityShown) return; // no redraw, so screen readers aren't interrupted
+  activityShown = snapshot;
+  $("activity-note").textContent = !data.enabled
+    ? "Files and apps are off with a cloud model. Set LLM_PROVIDER=ollama in .env to use them."
+    : data.problem || `Files: ${data.folder} (read only). Apps: Notepad, Calculator.`;
+  const list = $("activity-items");
+  list.replaceChildren();
+  for (const item of data.items) {
+    const li = document.createElement("li");
+    li.className = `act ${item.status}`;
+    const parts = [
+      ["act-head", `${TOOL_STATUS[item.status]}: ${TOOL_NAMES[item.tool] || item.tool}`],
+      ["act-target", item.target],
+      ["act-message", item.message],
+      ["act-meta", `${new Date(item.ts).toLocaleTimeString()} · permission: ${item.level}`],
+    ];
+    for (const [name, text] of parts) {
+      if (!text) continue;
+      const line = document.createElement("div");
+      line.className = name;
+      line.textContent = text;
+      li.append(line);
+    }
+    list.append(li);
+  }
+}
+
+// Refreshes the panel while a message is being answered. Returns a function that stops it.
+function watchActivity() {
+  let timer = null;
+  let active = true;
+  const tick = async () => {
+    await loadActivity().catch(() => {});
+    if (active) timer = setTimeout(tick, 1000);
+  };
+  timer = setTimeout(tick, 500);
+  return () => {
+    active = false;
+    clearTimeout(timer);
+    loadActivity().catch(() => {});
+  };
+}
+
 function send(event) {
   event.preventDefault();
   const input = $("input");
@@ -122,6 +173,7 @@ async function submitText(text, spoken) {
   addMessage("user", text);
   controller = new AbortController();
   setPhase("thinking");
+  const stopWatching = watchActivity();
   let reply = null;
   let after = "error";
   try {
@@ -151,6 +203,7 @@ async function submitText(text, spoken) {
     }
   } finally {
     controller = null;
+    stopWatching();
     setPhase(after || idlePhase());
   }
   if (reply && spoken && mine === turn && $("speak-replies").checked) await speakReply(reply, mine);
@@ -275,6 +328,7 @@ async function reset() {
   if (BUSY.includes(phase) || phase === "speaking") await stop();
   await api("/api/reset", { method: "POST", body: {} });
   $("messages").replaceChildren();
+  loadActivity().catch(() => {});
   addMessage("notice", "New chat started. Earlier messages are forgotten.");
 }
 
@@ -333,7 +387,7 @@ async function loadLog() {
     for (const e of audit.data.events) {
       const tr = document.createElement("tr");
       const tokens = e.prompt_tokens === null ? "" : `${e.prompt_tokens}+${e.completion_tokens}`;
-      [e.ts.replace("T", " ").replace("+00:00", ""), e.event, e.status, e.provider, e.model, e.error_code, tokens, e.latency_ms]
+      [e.ts.replace("T", " ").replace("+00:00", ""), e.event, e.status, e.provider, e.model, e.error_code, tokens, e.latency_ms, e.detail]
         .forEach((v) => cell(tr, v));
       tr.className = e.status;
       tbody.append(tr);
@@ -380,5 +434,6 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTalkButton();
   loadStatus();
   loadVoice();
+  loadActivity().catch(() => {});
   $("input").focus();
 });

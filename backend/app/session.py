@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 from dataclasses import dataclass, field
 
+from app.activity import ActivityList
 from app.model.base import ChatMessage
 
 MAX_MESSAGE_CHARS = 4000
@@ -16,6 +17,7 @@ class Session:
     id: str
     history: list[ChatMessage] = field(default_factory=list)
     task: asyncio.Task | None = None
+    activity: ActivityList = field(default_factory=ActivityList)
 
     @property
     def label(self) -> str:
@@ -32,9 +34,12 @@ class Session:
             or sum(len(m.content) for m in self.history) > MAX_HISTORY_CHARS
         ):
             self.history.pop(0)
+        while self.history and self.history[0].role == "tool":
+            self.history.pop(0)  # its request was just dropped
 
     def reset(self) -> None:
         self.history.clear()
+        self.activity.clear()
 
     def cancel(self) -> bool:
         task = self.task

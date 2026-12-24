@@ -117,6 +117,29 @@ h2 small { color: var(--muted); font-weight: normal; }
 .grid tr.error td, .grid tr.refused td { color: var(--danger); }
 .muted { color: var(--muted); font-size: 0.85rem; }
 
+/* Tool activity: above the message box on narrow windows, beside the chat on wide ones. */
+.activity { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; margin-bottom: 0.75rem; }
+.activity h2 { margin: 0; }
+.activity p { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.activity-items { list-style: none; margin: 0; padding: 0; max-height: 10rem; overflow-y: auto; font-size: 0.85rem; }
+.act { border-left: 3px solid var(--line); padding: 0.1rem 0 0.1rem 0.6rem; margin-top: 0.5rem; overflow-wrap: anywhere; }
+.act.running { border-color: var(--accent); }
+.act.ok { border-color: var(--local); }
+.act.refused, .act.error { border-color: var(--danger); }
+.act-head { font-weight: 600; }
+.act.refused .act-head, .act.error .act-head { color: var(--danger); }
+.act-meta { color: var(--muted); font-size: 0.75rem; }
+
+@media (min-width: 1000px) {
+  main { max-width: 1200px; }
+  #view-chat:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) 19rem; column-gap: 1.25rem; align-items: start;
+  }
+  #view-chat .messages, #view-chat .composer { grid-column: 1; }
+  #view-chat .activity { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
+  .activity-items { max-height: calc(100vh - 12rem); }
+}
+
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;

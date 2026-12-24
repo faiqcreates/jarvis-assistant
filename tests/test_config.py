@@ -60,3 +60,9 @@ def test_key_is_masked_when_printed(tmp_path) -> None:
     assert FAKE_KEY not in str(s)
     assert FAKE_KEY not in s.model_dump_json()
     assert s.groq_api_key.get_secret_value() == FAKE_KEY
+
+
+@pytest.mark.parametrize("model", ["gpt-oss:120b-cloud", "some-model:cloud"])
+def test_ollama_cloud_models_rejected(model: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, ollama_model=model)
