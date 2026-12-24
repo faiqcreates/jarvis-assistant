@@ -95,14 +95,10 @@ async def chat(body: ChatIn, request: Request, session: SessionDep) -> dict[str,
     def elapsed_ms() -> int:
         return int((time.perf_counter() - started) * 1000)
 
-    if use_tools:
-        work = state.agent.answer(provider, messages, text, session)
-    else:
-        work = provider.chat(messages)
-    task = asyncio.create_task(work)
+    task = asyncio.create_task(state.agent.answer(provider, messages, text, session))
     session.task = task
     try:
-        result = await task
+        answer = await task
     except asyncio.CancelledError:
         current = asyncio.current_task()
         state.audit.record("chat", "cancelled", latency_ms=elapsed_ms(), **meta)
@@ -121,8 +117,10 @@ async def chat(body: ChatIn, request: Request, session: SessionDep) -> dict[str,
     finally:
         session.task = None
 
+    result = answer.result
     session.add(user_msg)
-    session.add(ChatMessage("assistant", result.text))
+    for message in answer.history:
+        session.add(message)
     if result.rate_limit:
         state.last_rate_limit = result.rate_limit
     state.audit.add_usage(

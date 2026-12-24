@@ -34,6 +34,8 @@ class Session:
             or sum(len(m.content) for m in self.history) > MAX_HISTORY_CHARS
         ):
             self.history.pop(0)
+        while self.history and self.history[0].role == "tool":
+            self.history.pop(0)  # its request was just dropped
 
     def reset(self) -> None:
         self.history.clear()

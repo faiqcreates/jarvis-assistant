@@ -72,7 +72,8 @@ Always install with `.venv\Scripts\python -m pip`, never the global `pip`.
 - Shortcuts, junctions and hard links in the folder are refused, because they can lead outside it.
 - Apps: Notepad and Calculator only, and only when your own message names them. They can't be opened in a message that has already looked at files.
 - With Groq these tools are off, so file contents never go to the cloud. Ollama's cloud-hosted models are refused too.
-- The local model is small. It can misread a file, or say it did something it didn't. The Tool activity panel shows what really happened.
+- What JARVIS says about opening an app comes from the actual result, not from the model. Any other app gets "not allowed" and the list of allowed apps.
+- The local model is small and can misread a file. The Tool activity panel shows what was really read or opened.
 
 ### Voice
 - English only, up to 30 seconds per recording. On an i3-1005G1, transcription takes about 3 to 4 seconds; the first one after starting also loads the model (about 2 s).

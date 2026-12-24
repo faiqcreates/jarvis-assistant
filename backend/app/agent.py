@@ -1,19 +1,33 @@
-"""Answers one message with the local model, running the tools the policy allows."""
+"""Answers one message, running the tools the policy allows.
+
+What a reply says about opening apps comes from the tool results (see app.claims).
+"""
 
 import asyncio
 import json
 import time
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from app.activity import Activity
 from app.audit import AuditLog
+from app.claims import AppOutcome, check_reply
 from app.model.base import ChatMessage, ChatProvider, ChatResult, ToolCall, Usage
 from app.policy import ToolPolicy
 from app.session import Session
 from app.tools.base import ToolError, ToolRefused, TurnContext
 
 MAX_TOOL_CALLS = 4
+APP_TOOL = "open_app"
+
+
+@dataclass(frozen=True)
+class Answer:
+    result: ChatResult
+    # What to remember after the user's message. App launches are kept as real tool steps:
+    # with only "Notepad has been started" to go on, the model copies the sentence next time
+    # and calls no tool. File results are never kept.
+    history: tuple[ChatMessage, ...]
 
 
 def _target(call: ToolCall) -> str:
@@ -30,6 +44,46 @@ class Agent:
 
     async def answer(
         self, provider: ChatProvider, messages: list[ChatMessage], text: str, session: Session
+    ) -> Answer:
+        """Local models get tools. A cloud model gets none, but its claims are checked too."""
+        outcomes: list[AppOutcome] = []
+        steps: list[ChatMessage] = []
+        if provider.is_local:
+            result = await self._with_tools(provider, messages, text, session, outcomes, steps)
+        else:
+            result = await provider.chat(messages)
+        checked = check_reply(text, result.text, outcomes, tools_available=provider.is_local)
+        if provider.is_local:
+            for name, code, message in checked.not_called:
+                self._record_not_called(name, code, message, session)
+        if checked.removed_claim:
+            self._audit.record(
+                "false_claim",
+                "removed",
+                session=session.label,
+                provider=result.provider,
+                model=result.model,
+                detail="reply said an app was opened",
+            )
+        result = replace(result, text=checked.text)
+        return Answer(result, (*steps, ChatMessage("assistant", checked.text)))
+
+    def _record_not_called(self, name: str, code: str, message: str, session: Session) -> None:
+        """The user asked for an app but the model called no tool: show that too."""
+        known = self.policy.tool(APP_TOOL)
+        item = session.activity.start(APP_TOOL, known.level.value if known else "none", name)
+        item.message = message
+        status = "refused" if code == "unknown_app" else "error"
+        self._finish(item, status, code, bool(known), session, time.perf_counter())
+
+    async def _with_tools(
+        self,
+        provider: ChatProvider,
+        messages: list[ChatMessage],
+        text: str,
+        session: Session,
+        outcomes: list[AppOutcome],
+        steps: list[ChatMessage],
     ) -> ChatResult:
         context = TurnContext(user_message=text, provider_is_local=provider.is_local)
         messages = list(messages)
@@ -47,11 +101,19 @@ class Agent:
             messages.append(ChatMessage("assistant", result.text, tool_calls=wanted))
             for call in wanted:
                 calls += 1
-                data = await self._run(call, context, session)
+                data, item = await self._run(call, context, session)
                 content = json.dumps(data, ensure_ascii=False)
-                messages.append(ChatMessage("tool", content, tool_name=call.name))
+                answer = ChatMessage("tool", content, tool_name=call.name)
+                messages.append(answer)
+                if call.name == APP_TOOL:
+                    ok = item.status == "ok"
+                    outcomes.append(AppOutcome(item.target, ok, item.code, item.message))
+                    if ok:
+                        steps += [ChatMessage("assistant", "", tool_calls=(call,)), answer]
 
-    async def _run(self, call: ToolCall, context: TurnContext, session: Session) -> dict[str, Any]:
+    async def _run(
+        self, call: ToolCall, context: TurnContext, session: Session
+    ) -> tuple[dict[str, Any], Activity]:
         known = self.policy.tool(call.name)
         level = known.level.value if known else "none"
         item = session.activity.start(call.name, level, _target(call))
@@ -68,16 +130,16 @@ class Agent:
             status = "refused" if isinstance(err, ToolRefused) else "error"
             item.message = err.message
             self._finish(item, status, err.code, bool(known), session, started)
-            return {"status": status, "message": err.message}
+            return {"status": status, "message": err.message}, item
         except Exception:
             # A bug in a tool must not leave the entry "running" or leak details.
             item.message = "The tool failed."
             self._finish(item, "error", "tool_failed", bool(known), session, started)
-            return {"status": "error", "message": item.message}
+            return {"status": "error", "message": item.message}, item
         context.untrusted_seen = context.untrusted_seen or result.untrusted
         item.message = result.summary
         self._finish(item, "ok", None, True, session, started)
-        return result.data
+        return result.data, item
 
     def _finish(
         self,

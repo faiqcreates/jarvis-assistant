@@ -36,7 +36,7 @@ def _find(name: str) -> App:
     app = APPS.get(name.strip().lower())
     if app is None:
         titles = " and ".join(a.title for a in APPS.values())
-        raise ToolRefused("unknown_app", f"Only {titles} can be opened.")
+        raise ToolRefused("unknown_app", f"That app is not allowed. Allowed apps: {titles}.")
     return app
 
 
