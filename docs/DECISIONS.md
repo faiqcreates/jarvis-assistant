@@ -80,23 +80,23 @@ Risk: Whisper `small` and Ollama models will be slow on this CPU. Measure in Pha
 | Stop | Silences speech and closes the microphone in the page first, then calls `/api/stop`. A running Whisper pass can't be interrupted; its result is dropped |
 | Bug fixed from Phase 1 | Stop pressed while a reply was arriving showed "Unexpected response (HTTP 200)" instead of "Stopped" |
 
-### Voice review by the owner (2026-12-24)
+### Voice review by the owner (2026-12-24, updated 2026-12-25)
 | Check | Result |
 |---|---|
-| Real voice | The sentences spoken were heard correctly. How many was not recorded |
+| Real voice | Worked: the sentences spoken were heard correctly |
 | Spoken replies | Worked |
 | Stop during speech | Worked |
-| All 10 test sentences | **Not completed** |
-| Wi-Fi off test | **Not done** |
+| Wi-Fi off test | **Passed**: voice also worked with Wi-Fi off |
+| All 10 test sentences | **Passed**: 10 out of 10 were right, reported by the owner on 2026-12-25 |
 | Delay after releasing the button | Not recorded |
 
-The master plan's "Done when" for this phase (10 test sentences reviewed, stop works during speech) is therefore only partly met: stop is confirmed, the 10-sentence review is still open.
+The master plan's "Done when" for this phase (10 test sentences reviewed, stop works during speech) is therefore met.
 
 ## Phase 3 (2026-12-24)
 
 | Topic | Decision |
 |---|---|
-| Release gate | **Do not tag `v0.1.0` until the 10 voice sentences and the Wi-Fi off test from Phase 2 are done** (owner's instruction) |
+| Release gate | **Do not tag `v0.1.0` until the 10 voice sentences and the Wi-Fi off test from Phase 2 are done** (owner's instruction). Wi-Fi off: passed 2026-12-25. 10 sentences: passed 2026-12-25 (10 out of 10). Both conditions are met; tagging still needs the owner's approval |
 | Dependencies | `pypdf`, `openpyxl` (brings `et-xmlfile`) and `defusedxml`. DOCX is read with Python's `zipfile` and `defusedxml`, which avoids `python-docx` and `lxml` |
 | Groq | No tools at all, including apps. The Groq provider also refuses tool requests and tool results itself |
 | Local means local | Ollama can forward a model to its cloud. Before every request JARVIS checks `/api/tags` and refuses a model that has `remote_host` or `remote_model` |
@@ -136,3 +136,15 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | Accepted risk | Unlike Notepad and Calculator, Chrome goes online and may restore earlier tabs. JARVIS sends it nothing |
 | Websites | The real model opened Chrome for "go to example.com" and then promised to visit the page. Such requests now get a fixed answer that JARVIS can't open websites |
 | One list | The refusal message, prompt and panel take the app names from `APPS` in `app/tools/apps.py` |
+
+## Release v0.1.0 preparation (2026-12-25)
+
+| Topic | Result |
+|---|---|
+| Secret scan | No secrets found in 28 commits on all branches (122 file versions), commit messages, 5 pull requests or the GitHub Actions logs. Done with a one-off pattern and randomness check, not a dedicated scanner. The only match is the deliberately fake key in `tests/conftest.py` |
+| Files that must stay private | `.env`, databases, logs, audio and token files were never committed |
+| Personal data | The five merge commits made on GitHub carry a personal email address as author. All other commits use the GitHub no-reply address. **Decide before making the repo public** |
+| Licence | None yet, so others have no right to reuse the code. The owner decides |
+| README steps | Followed in a fresh copy: install, settings, start, a chat and a refused app all worked. The Python, Git, Ollama and model downloads were not repeated, because they were already on the computer |
+| Screenshot | One, taken by the owner (`docs/images/refused.png`) and checked for private details |
+| Still needed | The owner's approval to merge, tag and publish |
