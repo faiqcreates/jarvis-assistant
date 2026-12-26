@@ -9,6 +9,7 @@ A voice-first personal assistant for one user on Windows 11. It runs on your own
 ## Features
 - **Chat** with a local model (Ollama) or a free cloud model (Groq).
 - **Push-to-talk voice.** Speech is turned into text on your computer, and replies are read aloud with Windows voices. With the local model, voice also works without internet.
+- **The orb** beside the status words shows what JARVIS is doing: it moves with your voice, swirls while thinking and pulses while speaking. If Windows animation effects are off, it only changes colour.
 - **Read-only file search** in one folder you choose: PDF, DOCX, XLSX, CSV, TXT and Markdown.
 - **Open apps:** Notepad, Calculator and Google Chrome, only when your own message names them.
 - **Stop** (button or Esc) ends a reply, a recording or speech.

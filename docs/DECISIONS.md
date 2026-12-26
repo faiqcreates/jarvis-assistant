@@ -148,3 +148,15 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | README steps | Followed in a fresh copy: install, settings, start, a chat and a refused app all worked. The Python, Git, Ollama and model downloads were not repeated, because they were already on the computer |
 | Screenshot | One, taken by the owner (`docs/images/refused.png`) and checked for private details |
 | Still needed | The owner's approval to merge, tag and publish |
+
+## v0.2: the orb (2026-12-27)
+
+| Topic | Decision |
+|---|---|
+| Place | Beside the status words in the message area, which always stays in view. It replaces the small status dot |
+| Looks | Ready and opening: dim and still. Listening: size follows the voice. Transcribing and thinking: slow swirl. Speaking: soft pulses. Waiting for a text check: still, amber. Error: still, red |
+| Microphone | Unchanged: open only while Talk is held. The loudness comes from sound already being recorded, and is one temporary number that is never saved or sent |
+| Input | The orb gets only the state name and the loudness, never chat or file text, so that text can't control it |
+| Animations off | Windows "Animation effects" off means the orb only changes colour. This setting was off on the owner's laptop on 2026-12-27 |
+| Security rules | Unchanged. No new packages or downloads |
+| Tests | `tests/test_orb.py` checks the page, login and security rules. Movement was checked once in headless Edge with a fake model and microphone. A blocked microphone and the length of the speech were simulated there. The owner's try with a real voice is still open |
