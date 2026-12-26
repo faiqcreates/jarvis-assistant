@@ -4,6 +4,7 @@
 // recordings go to the local JARVIS server, and only voices installed in Windows are used.
 
 const SAMPLE_RATE = 16000;
+const LEVEL_SAMPLES = 512; // work out the loudness about 30 times a second
 
 const MIC_ERRORS = {
   NotAllowedError: "Microphone access is blocked. Allow it from the icon in the address bar, or type instead.",
@@ -16,9 +17,12 @@ const Recorder = {
   attempt: 0, // goes up on every start and abort, so a late microphone is closed again
 
   // Resolves to true once recording, or false if abort() was called meanwhile.
-  async start(maxSeconds, onLimit) {
+  // onLevel gets the loudness (0 to 1) of the sound being recorded. It is not kept.
+  async start(maxSeconds, onLimit, onLevel) {
     const mine = ++this.attempt;
     const rec = { chunks: [], samples: 0, max: maxSeconds * SAMPLE_RATE, onEnd: null, onFirst: null };
+    let energy = 0;
+    let counted = 0;
     try {
       rec.stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -42,6 +46,12 @@ const Recorder = {
       if (rec.onFirst) rec.onFirst(true);
       rec.chunks.push(data);
       rec.samples += data.length;
+      for (const sample of data) energy += sample * sample;
+      counted += data.length;
+      if (counted >= LEVEL_SAMPLES) {
+        onLevel(Math.sqrt(energy / counted));
+        energy = counted = 0;
+      }
       if (rec.samples >= rec.max) onLimit();
     };
     const flowing = new Promise((resolve) => {

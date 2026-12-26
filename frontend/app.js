@@ -55,6 +55,7 @@ function setPhase(next) {
   const busy = BUSY.includes(phase);
   $("state").textContent = LABELS[phase];
   $("state").dataset.phase = phase;
+  Orb.setPhase(phase);
   $("send").disabled = busy;
   $("stop").disabled = !busy && phase !== "speaking";
   // aria-disabled, not disabled: keeps keyboard focus on the button between recordings.
@@ -231,7 +232,7 @@ async function talkStart() {
   showProblem("");
   setPhase("opening");
   try {
-    const started = await Recorder.start(voice.max_seconds, talkEnd);
+    const started = await Recorder.start(voice.max_seconds, talkEnd, (rms) => Orb.setLevel(rms));
     if (started && mine === turn) setPhase("listening");
   } catch (err) {
     if (mine !== turn) return;

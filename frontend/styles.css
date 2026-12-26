@@ -67,7 +67,7 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .meta { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: var(--muted); }
 
-.state { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.4rem; }
+.state { color: var(--muted); font-size: 0.85rem; margin: 0; }
 /* Always in view, so Talk and Stop can be reached in a long chat. */
 .composer { position: sticky; bottom: 0; padding: 0.5rem 0; background: var(--bg); }
 .composer textarea {
@@ -80,14 +80,45 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
   color: var(--text);
   resize: vertical;
 }
-.state::before {
-  content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.4rem;
-  border-radius: 50%; background: var(--line);
+/* The orb. Its state comes from data-phase and the loudness of the voice from --level (0 to 1). */
+.status { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.4rem; padding: 0.25rem; }
+.orb {
+  --level: 0;
+  --orb: var(--muted);
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff99, transparent 45%), var(--orb);
+  opacity: 0.4;
+  transition: background-color 0.3s, opacity 0.3s;
 }
-.state[data-phase="listening"]::before, .state[data-phase="error"]::before { background: var(--danger); }
-.state[data-phase="opening"]::before, .state[data-phase="transcribing"]::before,
-.state[data-phase="thinking"]::before, .state[data-phase="speaking"]::before { background: var(--accent); }
-.state[data-phase="waiting"]::before { background: var(--cloud); }
+.orb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 15%, #ffffffcc 45%, transparent 50%, transparent 65%, #ffffff99 95%, transparent);
+  opacity: 0;
+}
+.orb[data-phase="listening"], .orb[data-phase="transcribing"],
+.orb[data-phase="thinking"], .orb[data-phase="speaking"] { --orb: var(--accent); opacity: 1; }
+.orb[data-phase="waiting"] { --orb: var(--cloud); opacity: 1; }
+.orb[data-phase="error"] { --orb: var(--danger); opacity: 1; }
+.orb[data-phase="listening"] { transform: scale(calc(0.8 + 0.4 * var(--level))); }
+.orb[data-phase="transcribing"]::before, .orb[data-phase="thinking"]::before {
+  opacity: 1;
+  animation: orb-swirl 3s linear infinite;
+}
+.orb[data-phase="speaking"] { animation: orb-pulse 1.6s ease-in-out infinite; }
+@keyframes orb-swirl { to { transform: rotate(1turn); } }
+@keyframes orb-pulse { 50% { transform: scale(1.12); opacity: 0.75; } }
+/* Animations turned off in Windows: only the colour changes. */
+@media (prefers-reduced-motion: reduce) {
+  .orb, .orb[data-phase] { animation: none; transform: none; transition: none; }
+  .orb::before, .orb[data-phase]::before { animation: none; opacity: 0; }
+}
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
 .talk { touch-action: none; user-select: none; }
 .talk[aria-disabled="true"] { opacity: 0.45; cursor: default; }

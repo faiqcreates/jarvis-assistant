@@ -6,6 +6,7 @@
   <title>JARVIS</title>
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/voice.js" defer></script>
+  <script src="/static/orb.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -29,7 +30,10 @@
         <ol id="activity-items" class="activity-items" aria-live="polite" tabindex="0" aria-labelledby="activity-title"></ol>
       </aside>
       <form id="chat-form" class="composer">
-        <p id="state" class="state" role="status" data-phase="ready">Ready</p>
+        <div class="status">
+          <div id="orb" class="orb" data-phase="ready" aria-hidden="true"></div>
+          <p id="state" class="state" role="status" data-phase="ready">Ready</p>
+        </div>
         <label for="input" class="visually-hidden">Message</label>
         <textarea id="input" rows="3" maxlength="4000" placeholder="Type a message. Enter sends, Shift+Enter adds a line." required></textarea>
         <div class="actions">
