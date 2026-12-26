@@ -160,3 +160,23 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | Animations off | Windows "Animation effects" off means the orb only changes colour. This setting was off on the owner's laptop on 2026-12-27 |
 | Security rules | Unchanged. No new packages or downloads |
 | Tests | `tests/test_orb.py` checks the page, login and security rules. Movement was checked once in headless Edge with a fake model and microphone. A blocked microphone and the length of the speech were simulated there. The owner's try with a real voice is still open |
+
+## v0.2: the "Hey Jarvis" trial (2026-12-27)
+
+| Topic | Decision |
+|---|---|
+| Scope | Approved for the trial only. It is a separate script with its own local page (port 8766). JARVIS doesn't use it |
+| Listening | Off by default. The microphone opens when a test is started and closes at the end, on Stop, on a problem and when the page closes |
+| Models | Three openWakeWord v0.5.1 files, 3.7 MB, kept in `data/wake-trial`. `*.onnx` is also ignored by Git |
+| Licence | CC BY-NC-SA 4.0, non-commercial use only. Noted in the README, on the page and in the download command |
+| File check | Size and SHA-256 are fixed in the script and checked after download and at every start. They match the fingerprints in openWakeWord's own Git history (v0.5.1). This shows they are the project's files, not that the project is free of mistakes |
+| Packages | None added. The openWakeWord package would bring SciPy and scikit-learn, so its streaming steps are followed in a small class |
+| Saved | Times, scores, counts and speed in `data/wake-trial/results.jsonl`. No sound. Unfinished tests are kept but don't count |
+| Sensitivity | Fixed at the standard 0.5, so it can't be adjusted to get a pass |
+| Two hours | Counted from sound received, so sleep adds nothing. If sound is heard less than 25% of the time, a pass doesn't count |
+
+| Result so far | |
+|---|---|
+| Speed on the owner's laptop | Speech to text 1% slower with listening on (goal: no more than 10%), 6 runs each. Each 80 ms of sound takes 3.8 ms of work. The browser's own share is not included |
+| Computer voices | "Hey Jarvis" recognised from both Windows voices. Of 8 clips without it, one woke the model: "Hey Travis" from one voice (score 0.65) |
+| Owner's voice, 2 metres, 2 hours of speech | **Still to do by the owner** |

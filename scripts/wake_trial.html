@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hey Jarvis trial</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/wake_trial.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Hey Jarvis trial</h1>
+    <span id="mic" class="badge" role="status">Microphone off</span>
+  </header>
+  <div id="problem" class="problem" role="alert" hidden></div>
+  <main>
+    <div class="actions">
+      <button type="button" data-test="close">1. Close voice test</button>
+      <button type="button" data-test="far">2. Far voice test</button>
+      <button type="button" data-test="mistakes">3. Mistake test (2 hours)</button>
+      <button id="stop" type="button" class="danger" disabled>Stop</button>
+    </div>
+    <p id="prompt">Choose a test</p>
+    <p id="note" class="muted">The microphone opens only during a test. Sound is not saved.</p>
+    <h2>Results</h2>
+    <table class="grid">
+      <thead><tr><th>Check</th><th>Result</th><th>Outcome</th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+    <p class="muted">Wake word models: openWakeWord by David Scripka, CC BY-NC-SA 4.0, non-commercial use only.</p>
+  </main>
+</body>
+</html>
