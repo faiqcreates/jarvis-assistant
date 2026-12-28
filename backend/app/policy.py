@@ -13,6 +13,8 @@ from app.tools.base import Level, Tool, ToolArgs, ToolRefused, TurnContext
 
 # Draft and approve tools need the approval screen, which doesn't exist yet (Phase 4).
 ALLOWED_LEVELS = frozenset({Level.READ, Level.ROUTINE})
+# Anyone in the room can speak after "Hey Jarvis", so a new tool is refused unless listed here.
+HANDS_FREE_TOOLS = frozenset({"open_app"})
 
 
 class ToolPolicy:
@@ -22,9 +24,13 @@ class ToolPolicy:
     def tool(self, name: str) -> Tool | None:
         return self._tools.get(name)
 
-    def schemas(self) -> list[dict[str, Any]]:
+    def schemas(self, *, hands_free: bool = False) -> list[dict[str, Any]]:
         """Only tools that could be allowed are offered to the model."""
-        return [t.schema() for t in self._tools.values() if t.level in ALLOWED_LEVELS]
+        return [
+            tool.schema()
+            for tool in self._tools.values()
+            if tool.level in ALLOWED_LEVELS and (not hands_free or tool.name in HANDS_FREE_TOOLS)
+        ]
 
     def check(self, name: str, arguments: Any, context: TurnContext) -> tuple[Tool, ToolArgs]:
         """Return the tool and its checked arguments, or raise ToolRefused."""
@@ -33,6 +39,8 @@ class ToolPolicy:
         tool = self._tools.get(name)
         if tool is None:
             raise ToolRefused("unknown_tool", "There is no such tool.")
+        if context.hands_free and tool.name not in HANDS_FREE_TOOLS:
+            raise ToolRefused("hands_free", "Not allowed hands-free. Hold to talk or type instead.")
         if tool.level not in ALLOWED_LEVELS:
             raise ToolRefused("needs_approval", "That needs approval, which isn't available yet.")
         try:

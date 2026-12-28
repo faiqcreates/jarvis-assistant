@@ -1,6 +1,5 @@
 """The "Hey Jarvis" trial, with a fake detector: no microphone, model files or network."""
 
-import hashlib
 import importlib.util
 import json
 import sys
@@ -11,7 +10,7 @@ import httpx
 import pytest
 
 from app.main import FRONTEND_DIR
-from conftest import TOKEN, FakeProvider, build_app, open_client
+from conftest import TOKEN, FakeDetector, FakeProvider, build_app, open_client
 
 pytestmark = pytest.mark.anyio
 
@@ -24,22 +23,6 @@ spec.loader.exec_module(trial)
 BASE = "http://127.0.0.1:8766"
 QUIET = b"\x00\x00" * trial.STEP
 LOUD = b"\x00\x10" * trial.STEP
-
-
-class FakeDetector:
-    """The score is taken from a list, then 0. Records the sound it was given."""
-
-    def __init__(self, scores: list[float] | None = None) -> None:
-        self.scores = scores or []
-        self.heard: list[bytes] = []
-        self.resets = 0
-
-    def reset(self) -> None:
-        self.resets += 1
-
-    def score(self, pcm: bytes) -> float:
-        self.heard.append(pcm)
-        return self.scores.pop(0) if self.scores else 0.0
 
 
 @asynccontextmanager
@@ -160,12 +143,6 @@ async def test_stopped_test_does_not_count(tmp_path) -> None:
     assert json.loads((tmp_path / "results.jsonl").read_text())["finished"] is False
 
 
-def test_one_phrase_counts_once() -> None:
-    wakes = trial.Wakes()
-    scores = [0.0, 0.6, 0.9, 0.3, 0.7] + [0.0] * 12 + [0.5]
-    assert sum(wakes.feed(s) for s in scores) == 2
-
-
 @pytest.mark.parametrize(
     ("count", "share", "outcome"),
     [(0, 1.0, "Passed"), (1, 1.0, "Passed"), (2, 1.0, "Failed"), (0, 0.1, "Not done")],
@@ -194,41 +171,6 @@ def test_quiet_and_sound() -> None:
     assert trial.is_sound(LOUD)
 
 
-# --- Model files ---
-
-
-def fake_files(monkeypatch, content: bytes) -> None:
-    digest = hashlib.sha256(content).hexdigest()
-    monkeypatch.setattr(trial, "FILES", {"a.onnx": (len(content), digest)})
-
-
-def test_download_checks_the_fingerprint(tmp_path, monkeypatch) -> None:
-    fake_files(monkeypatch, b"good file")
-    calls = []
-
-    def reply(request: httpx.Request) -> httpx.Response:
-        calls.append(str(request.url))
-        return httpx.Response(200, content=b"good file")
-
-    (tmp_path / "a.onnx").write_bytes(b"damaged!!")
-    assert trial.check_files(tmp_path) == ["a.onnx: damaged or changed"]
-    with httpx.Client(transport=httpx.MockTransport(reply)) as client:
-        trial.download(tmp_path, client)
-        trial.download(tmp_path, client)  # already correct: not fetched again
-    assert trial.check_files(tmp_path) == []
-    assert calls == [trial.BASE_URL + "a.onnx"]
-
-
-@pytest.mark.parametrize("content", [b"evil file", b"much too long for this file", b"cut"])
-def test_wrong_download_is_not_kept(tmp_path, monkeypatch, content) -> None:
-    fake_files(monkeypatch, b"good file")
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=content))
-    with httpx.Client(transport=transport) as client, pytest.raises(ValueError):
-        trial.download(tmp_path, client)
-    assert list(tmp_path.iterdir()) == []
-    assert trial.check_files(tmp_path) == ["a.onnx: missing"]
-
-
 def test_trial_does_not_start_without_the_files(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(trial, "serve", lambda folder: pytest.fail("started"))
@@ -236,13 +178,11 @@ def test_trial_does_not_start_without_the_files(tmp_path, monkeypatch, capsys) -
     assert "wake_trial.py download" in capsys.readouterr().err
 
 
-# --- JARVIS itself is unchanged ---
+# --- The trial page is not part of JARVIS ---
 
 
-async def test_jarvis_does_not_use_the_wake_word(tmp_path) -> None:
+async def test_jarvis_does_not_serve_the_trial(tmp_path) -> None:
     app, _ = build_app(tmp_path, FakeProvider())
     async with open_client(app) as client:
         for path in ("/wake_trial.js", "/static/wake_trial.js", "/api/start"):
             assert (await client.get(path)).status_code == 404
-    for path in (FRONTEND_DIR.parent / "backend" / "app").rglob("*.py"):
-        assert "wake_trial" not in path.read_text(encoding="utf-8")

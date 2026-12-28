@@ -12,6 +12,13 @@ const MIC_ERRORS = {
   NotReadableError: "Another app is using the microphone, or Windows is blocking it.",
 };
 
+// The only place that opens the microphone.
+function openMicrophone() {
+  return navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+  });
+}
+
 const Recorder = {
   current: null, // the recording in progress
   attempt: 0, // goes up on every start and abort, so a late microphone is closed again
@@ -24,9 +31,7 @@ const Recorder = {
     let energy = 0;
     let counted = 0;
     try {
-      rec.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-      });
+      rec.stream = await openMicrophone();
       if (mine !== this.attempt) return this.close(rec);
       rec.context = new AudioContext({ sampleRate: SAMPLE_RATE });
       await rec.context.audioWorklet.addModule("/static/recorder-worklet.js");

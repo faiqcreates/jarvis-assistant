@@ -9,6 +9,7 @@ A voice-first personal assistant for one user on Windows 11. It runs on your own
 ## Features
 - **Chat** with a local model (Ollama) or a free cloud model (Groq).
 - **Push-to-talk voice.** Speech is turned into text on your computer, and replies are read aloud with Windows voices. With the local model, voice also works without internet.
+- **"Hey Jarvis" (optional, off by default).** Ask hands-free, with the local model only. See [below](#hey-jarvis-optional).
 - **The orb** beside the status words shows what JARVIS is doing: it moves with your voice, swirls while thinking and pulses while speaking. If Windows animation effects are off, it only changes colour.
 - **Read-only file search** in one folder you choose: PDF, DOCX, XLSX, CSV, TXT and Markdown.
 - **Open apps:** Notepad, Calculator and Google Chrome, only when your own message names them.
@@ -91,25 +92,37 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
 - In the owner's test, 10 out of 10 spoken sentences were right, and spoken replies and use without Wi-Fi worked. That is one person and a small test, not an accuracy measurement.
 - If it is too slow, set `STT_MODEL=base.en` in `.env` and repeat the speech download.
 
-**Not included yet:** email, calendar, client records, wake word and an installer. See the [execution plan](docs/PLAN.md).
+**Not included yet:** email, calendar, client records and an installer. See the [execution plan](docs/PLAN.md).
 
 ## Privacy and security
 - The model can't run commands. It can only ask for typed tools, and fixed rules in code decide what is allowed.
 - Text inside files is treated as data. It can't open apps or reach other files.
 - File contents never go to Groq, and Ollama's cloud-hosted models are refused.
 - The server listens on `127.0.0.1` only, needs a new login for each run and refuses requests from other websites.
-- Conversations and tool activity stay in memory and are gone when JARVIS stops. Audio is never saved. The audit log in `data\jarvis.db` holds only times, results and token counts.
+- Conversations and tool activity stay in memory and are gone when JARVIS stops. Audio is never saved. The microphone is open only while you hold Talk or while "Hey Jarvis" is on. The audit log in `data\jarvis.db` holds only times, results and token counts.
 
 More in the [security model](SECURITY.md).
 
-## "Hey Jarvis" trial (optional)
-A separate test of a wake word. **JARVIS itself doesn't listen for its name.** In the trial, the microphone is off until you start a test, and it closes when the test ends or you press Stop. Sound stays on your computer and isn't saved.
-
+## "Hey Jarvis" (optional)
+Needs voice input and `LLM_PROVIDER=ollama`. Download the model files once (3.7 MB), then restart JARVIS:
 ```powershell
-.venv\Scripts\python scripts\wake_trial.py download
+.venv\Scripts\python -m app.voice.wake
+```
+1. Turn on the **"Hey Jarvis"** switch. It is off at every start and page reload.
+2. Say "Hey Jarvis", **wait for the short sound**, then ask your question.
+3. JARVIS answers after about 1.5 seconds of quiet, then waits for its name again.
+
+- **While it is on, the microphone stays open.** A red "Microphone on" sign is always in view. Turning the switch off closes the microphone at once. Turn it off for private conversations.
+- It turns itself off after 30 minutes without a question. Keep the JARVIS page open, or it stops.
+- **No files hands-free.** JARVIS can't search or read files, or see its earlier answers that used them. Hold to talk or type for that.
+- **It can wake by mistake.** In a 2-hour test it did so once, which was exactly the limit. A TV or another person could then ask a question or open one of the approved apps.
+- Questions can be up to 15 seconds long. While JARVIS thinks or speaks, use **Stop** to interrupt it.
+
+**The trial page** measures how well it hears you and how often it wakes by mistake. Only scores and counts are saved:
+```powershell
 .venv\Scripts\python scripts\wake_trial.py
 ```
-**Licence: non-commercial use only.** The three model files (3.7 MB) are from [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Don't use them for paid work. They are not part of this repository: the first command downloads them into the `data` folder and checks their fingerprints.
+**Licence: non-commercial use only.** The three model files (3.7 MB) are from [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Don't use them for paid work. They are not part of this repository: the download command puts them in the `data` folder and checks their fingerprints.
 
 ## If something doesn't work
 | Problem | Try |
@@ -117,6 +130,7 @@ A separate test of a wake word. **JARVIS itself doesn't listen for its name.** I
 | "Ollama isn't running" | Start the Ollama app, then send the message again |
 | "The local model isn't downloaded" | `ollama pull qwen3:1.7b` |
 | "The speech model isn't downloaded" | `.venv\Scripts\python -m app.voice.download` |
+| The "Hey Jarvis" switch is grey | Read the note below it: it needs the local model, voice input and its model files |
 | Files are off, or no folder is set | Check `JARVIS_ALLOWED_FOLDER` in `.env`, then restart JARVIS |
 | "Session ended" | Use the new link in the terminal |
 | Chrome doesn't open | Install it for all users, so it is in `C:\Program Files` |

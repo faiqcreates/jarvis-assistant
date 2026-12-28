@@ -28,6 +28,7 @@ class Answer:
     # with only "Notepad has been started" to go on, the model copies the sentence next time
     # and calls no tool. File results are never kept.
     history: tuple[ChatMessage, ...]
+    from_files: bool = False  # the answer may contain file details
 
 
 def _target(call: ToolCall) -> str:
@@ -43,13 +44,20 @@ class Agent:
         self._audit = audit
 
     async def answer(
-        self, provider: ChatProvider, messages: list[ChatMessage], text: str, session: Session
+        self,
+        provider: ChatProvider,
+        messages: list[ChatMessage],
+        text: str,
+        session: Session,
+        *,
+        hands_free: bool = False,
     ) -> Answer:
         """Local models get tools. A cloud model gets none, but its claims are checked too."""
         outcomes: list[AppOutcome] = []
         steps: list[ChatMessage] = []
+        context = TurnContext(text, provider_is_local=provider.is_local, hands_free=hands_free)
         if provider.is_local:
-            result = await self._with_tools(provider, messages, text, session, outcomes, steps)
+            result = await self._with_tools(provider, messages, context, session, outcomes, steps)
         else:
             result = await provider.chat(messages)
         checked = check_reply(text, result.text, outcomes, tools_available=provider.is_local)
@@ -66,7 +74,9 @@ class Agent:
                 detail="reply said an app was opened",
             )
         result = replace(result, text=checked.text)
-        return Answer(result, (*steps, ChatMessage("assistant", checked.text)))
+        # An answer can also repeat file details from an earlier answer it was shown.
+        from_files = context.untrusted_seen or any(m.from_files for m in messages)
+        return Answer(result, (*steps, ChatMessage("assistant", checked.text)), from_files)
 
     def _record_not_called(self, name: str, code: str, message: str, session: Session) -> None:
         """The user asked for an app but the model called no tool: show that too."""
@@ -80,17 +90,17 @@ class Agent:
         self,
         provider: ChatProvider,
         messages: list[ChatMessage],
-        text: str,
+        context: TurnContext,
         session: Session,
         outcomes: list[AppOutcome],
         steps: list[ChatMessage],
     ) -> ChatResult:
-        context = TurnContext(user_message=text, provider_is_local=provider.is_local)
         messages = list(messages)
         prompt_tokens = completion_tokens = calls = 0
         while True:
             # Once the limit is reached the model gets no tools, so it has to answer.
-            tools = self.policy.schemas() if calls < MAX_TOOL_CALLS else None
+            offered = self.policy.schemas(hands_free=context.hands_free)
+            tools = offered if calls < MAX_TOOL_CALLS else None
             result = await provider.chat(messages, tools=tools)
             prompt_tokens += result.usage.prompt_tokens
             completion_tokens += result.usage.completion_tokens

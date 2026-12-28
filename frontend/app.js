@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const MIN_AUDIO_BYTES = 9600; // 0.3 seconds
 const LABELS = {
   ready: "Ready",
+  armed: 'Waiting for "Hey Jarvis"',
   opening: "Opening microphone…",
   listening: "Listening… release to finish",
   transcribing: "Transcribing…",
@@ -21,6 +22,7 @@ let phase = "ready";
 let turn = 0; // goes up on Stop and on each new action, so late results are ignored
 let talking = false; // the Talk button is held down
 let spokenDraft = false; // the message box holds text that was spoken
+let handsFreeTurn = 0; // the turn started with "Hey Jarvis", if it is the latest one
 let voice = { ready: false, problem: "Voice isn't ready yet.", auto_send: false, max_seconds: 30 };
 
 async function api(path, options = {}) {
@@ -53,18 +55,21 @@ function showProblem(text) {
 function setPhase(next) {
   phase = next;
   const busy = BUSY.includes(phase);
-  $("state").textContent = LABELS[phase];
+  const asking = phase === "listening" && !talking; // after "Hey Jarvis"
+  $("state").textContent = asking ? "Listening… ask your question" : LABELS[phase];
   $("state").dataset.phase = phase;
   Orb.setPhase(phase);
   $("send").disabled = busy;
   $("stop").disabled = !busy && phase !== "speaking";
   // aria-disabled, not disabled: keeps keyboard focus on the button between recordings.
   $("talk").setAttribute("aria-disabled", String(!voice.ready || (busy && !talking)));
-  $("talk").setAttribute("aria-pressed", String(phase === "listening"));
+  $("talk").setAttribute("aria-pressed", String(phase === "listening" && talking));
+  Wake.setIdle(!busy && phase !== "speaking");
 }
 
 function idlePhase() {
-  return spokenDraft ? "waiting" : "ready";
+  if (spokenDraft) return "waiting";
+  return Wake.on ? "armed" : "ready";
 }
 
 function addMessage(role, text, extra) {
@@ -168,7 +173,8 @@ function send(event) {
   input.focus();
 }
 
-async function submitText(text, spoken) {
+// Hands-free questions are already on the server, which marks them as hands-free itself.
+async function submitText(text, spoken, handsFreeRun) {
   Speaker.cancel();
   const mine = ++turn;
   addMessage("user", text);
@@ -178,9 +184,9 @@ async function submitText(text, spoken) {
   let reply = null;
   let after = "error";
   try {
-    const { ok, data } = await api("/api/chat", {
+    const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}` : "/api/chat", {
       method: "POST",
-      body: { message: text },
+      body: handsFreeRun ? {} : { message: text },
       signal: controller.signal,
     });
     if (ok && data.status === "ok") {
@@ -262,14 +268,19 @@ async function talkEnd() {
     setPhase(idlePhase());
     return;
   }
+  const text = await transcribe("/api/voice/transcribe", audio, mine);
+  if (text) useTranscript(text);
+}
 
+// Returns the text, or null after showing what went wrong.
+async function transcribe(path, body, mine) {
   let text = null;
   let after = "error";
   controller = new AbortController();
   try {
-    const { ok, data } = await api("/api/voice/transcribe", {
+    const { ok, data } = await api(path, {
       method: "POST",
-      body: audio,
+      body,
       signal: controller.signal,
     });
     if (mine !== turn || data.status === "cancelled") {
@@ -295,7 +306,7 @@ async function talkEnd() {
     controller = null;
     setPhase(after || idlePhase());
   }
-  if (text) useTranscript(text);
+  return text;
 }
 
 function useTranscript(text) {
@@ -331,6 +342,58 @@ async function reset() {
   $("messages").replaceChildren();
   loadActivity().catch(() => {});
   addMessage("notice", "New chat started. Earlier messages are forgotten.");
+}
+
+async function askHandsFree(run) {
+  const mine = turn;
+  setPhase("transcribing");
+  const text = await transcribe(`/api/wake/question?run=${run}`, {}, mine);
+  if (!text || mine !== turn) return;
+  submitText(text, true, run);
+  handsFreeTurn = turn;
+}
+
+function setupWakeSwitch() {
+  const box = $("wake-switch");
+  box.checked = false; // off after every reload
+  Wake.events = {
+    onWoke() {
+      handsFreeTurn = ++turn;
+      showProblem("");
+      setPhase("listening");
+    },
+    onLevel: (rms) => Orb.setLevel(rms),
+    onQuestion: askHandsFree,
+    onNothing() {
+      addMessage("notice", 'Woke up, but heard no question. Say "Hey Jarvis" to try again.');
+      setPhase(idlePhase());
+    },
+    onChange(message) {
+      box.checked = Wake.on;
+      if (message) addMessage("notice", message);
+      if (!Wake.on && phase === "listening" && !talking) stop(); // half a question: drop it
+      else if (!BUSY.includes(phase) && phase !== "speaking") setPhase(idlePhase());
+      else setPhase(phase);
+    },
+  };
+  box.addEventListener("change", () => {
+    if (box.checked) {
+      Wake.start();
+      return;
+    }
+    Wake.close();
+    // Also ends the transcription, answer or speech it started.
+    if (handsFreeTurn === turn && (BUSY.includes(phase) || phase === "speaking")) stop();
+  });
+  window.addEventListener("pagehide", () => Wake.close());
+}
+
+async function loadWake() {
+  const { ok, data } = await api("/api/wake/status");
+  const ready = ok && data.ready;
+  $("wake-switch").disabled = !ready;
+  $("wake-note").textContent = ready || !ok ? "" : data.problem;
+  $("wake-note").hidden = ready || !ok;
 }
 
 function setupTalkButton() {
@@ -433,8 +496,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!e.target.checked && phase === "speaking") stop();
   });
   setupTalkButton();
+  setupWakeSwitch();
   loadStatus();
   loadVoice();
+  loadWake().catch(() => {});
   loadActivity().catch(() => {});
   $("input").focus();
 });
