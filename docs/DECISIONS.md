@@ -179,4 +179,6 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 |---|---|
 | Speed on the owner's laptop | Speech to text 1% slower with listening on (goal: no more than 10%), 6 runs each. Each 80 ms of sound takes 3.8 ms of work. The browser's own share is not included |
 | Computer voices | "Hey Jarvis" recognised from both Windows voices. Of 8 clips without it, one woke the model: "Hey Travis" from one voice (score 0.65) |
-| Owner's voice, 2 metres, 2 hours of speech | **Still to do by the owner** |
+| Owner's voice, close (2026-12-27) | 9 of 10 heard (goal: at least 9). Passed |
+| Owner's voice, 2 metres (2026-12-27) | 10 of 10 heard. Together with close: 19 of 20 (goal: at least 18). Passed. An earlier run was stopped before the end, with 2 heard, and doesn't count |
+| Wakes by mistake, 2 hours (finished 2026-12-29) | 1 wrong wake in 120 minutes (goal: no more than 1). **Passed, exactly at the limit.** It came at minute 39.9 with a score of 0.93, well above the 0.5 needed, so it was not a near miss. Sound was heard 86% of the time. One run only. An earlier check was stopped after 9.5 minutes, with 0 wrong wakes, and doesn't count |
