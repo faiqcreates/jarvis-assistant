@@ -201,4 +201,6 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 
 Checked once in headless Edge with the real wake word, speech and chat models, Windows voices played into a replaced microphone, and a made-up file: question and spoken answer, file request (nothing revealed), no question, Stop, off in the middle of a question, typing while on, auto-off (clock moved forward), reload, blocked microphone and a lost server.
 
-**Still to do by the owner before merging:** a try with a real voice and microphone, and a second 2-hour mistake test, because the first passed exactly at the limit.
+**Owner's try with a real voice and microphone (reported 2026-12-29):** all 10 steps worked: off at start, the sign, a question, opening Notepad, no file reading, silence, Stop, switching off and off after a reload.
+
+**Still to do by the owner before merging:** a second 2-hour mistake test, because the first passed exactly at the limit. **Not done, so not passed.**
