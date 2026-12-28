@@ -102,6 +102,15 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
 
 More in the [security model](SECURITY.md).
 
+## "Hey Jarvis" trial (optional)
+A separate test of a wake word. **JARVIS itself doesn't listen for its name.** In the trial, the microphone is off until you start a test, and it closes when the test ends or you press Stop. Sound stays on your computer and isn't saved.
+
+```powershell
+.venv\Scripts\python scripts\wake_trial.py download
+.venv\Scripts\python scripts\wake_trial.py
+```
+**Licence: non-commercial use only.** The three model files (3.7 MB) are from [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Don't use them for paid work. They are not part of this repository: the first command downloads them into the `data` folder and checks their fingerprints.
+
 ## If something doesn't work
 | Problem | Try |
 |---|---|

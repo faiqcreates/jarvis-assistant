@@ -17,3 +17,5 @@ data/
 .ruff_cache/
 *.egg-info/
 build/
+# Wake word models: non-commercial licence, never in this repo
+*.onnx
