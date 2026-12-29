@@ -41,6 +41,7 @@ Estimates assume 10 to 15 hours a week. Adjust after Phase 1.
 | 3. Files | Policy layer, allow-listed folder search, open approved apps | Tests show paths outside the list are refused | 2 weeks |
 | **v0.1 release** | README demo, tag, release notes | A clean machine can run it from the README | |
 | Web search | Tavily, off by default, sources and dates (moved ahead of email) | Only the question is sent, and web text can't start actions | |
+| **v0.2 release** | Orb, "Hey Jarvis", web search, Groq for search answers | Same as v0.1, plus the owner's tests of each feature | |
 | 4. Email | Gmail OAuth, read and summarize, then drafts | Nothing can be sent without approval | 2 to 3 weeks |
 | 5. Clients | Local client records and timeline | Every fact links to a source | 2 weeks |
 | 6. Calendar | Events, daily briefing, quiet hours | Briefing is accurate and not noisy | 2 weeks |
@@ -48,7 +49,7 @@ Estimates assume 10 to 15 hours a week. Adjust after Phase 1.
 | 8. Hardening | Installer, backup, security review | Install, uninstall and revoke work | 2 weeks |
 | Optional | Defender alerts (`Get-MpThreatDetection`, read-only) | A past or test detection is reported correctly | 1 week |
 
-Wake word and barge-in by voice come after v0.1. The stop button covers interruption until then.
+The wake word came in v0.2. Barge-in by voice is not built; the stop button covers interruption.
 
 ## 4. Model cost: zero
 | Use | Provider |
