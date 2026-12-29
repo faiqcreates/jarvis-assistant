@@ -189,7 +189,7 @@ async function submitText(text, spoken, handsFreeRun, search = false) {
   try {
     const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}` : "/api/chat", {
       method: "POST",
-      body: handsFreeRun ? {} : { message: text, web: Web.on, search },
+      body: handsFreeRun ? {} : { message: text, web: Web.on, search, groq: Web.groq },
       signal: controller.signal,
     });
     if (ok && data.status === "ok") {

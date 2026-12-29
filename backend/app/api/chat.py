@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app.agent import WebAnswer
-from app.api.web import web_problem
+from app.api.web import groq_problem, web_problem
 from app.model.base import ChatMessage, ProviderError
 from app.model.router import Sensitivity
 from app.security import ApiError, SessionDep
@@ -72,6 +72,7 @@ class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
     web: bool = False  # the "Web search" switch is on
     search: bool = False  # the user clicked "Search the web": the message is the search words
+    groq: bool = False  # Groq may write the answer if this is a web search
 
 
 def _badge(is_local: bool) -> str:
@@ -101,7 +102,7 @@ async def chat(body: ChatIn, request: Request, session: SessionDep) -> dict[str,
     text = body.message.strip()
     if not text:
         raise ApiError(422, "invalid", "Type a message first.")
-    return await reply_to(request, session, text, web=body.web, search=body.search)
+    return await reply_to(request, session, text, web=body.web, search=body.search, groq=body.groq)
 
 
 async def reply_to(
@@ -112,6 +113,7 @@ async def reply_to(
     hands_free: bool = False,
     web: bool = False,
     search: bool = False,
+    groq: bool = False,
 ) -> dict[str, Any]:
     """Answer one message.
 
@@ -131,6 +133,12 @@ async def reply_to(
     if query is not None and problem:
         state.audit.record("chat", "refused", session=session.label, error_code=problem[1])
         raise ApiError(*problem)
+
+    # Only for a real search. Every other message stays with the usual model.
+    writer = state.web_writer if groq and query is not None else None
+    if groq and query is not None and (missing := groq_problem(request)):
+        state.audit.record("chat", "refused", session=session.label, error_code="groq_not_ready")
+        raise ApiError(503, "groq_not_ready", missing)
 
     # Tools can return file contents, so they are only offered when private data is allowed.
     use_tools = state.router.provider.is_local
@@ -161,7 +169,7 @@ async def reply_to(
         return int((time.perf_counter() - started) * 1000)
 
     if searching:
-        work = state.agent.web_answer(provider, text, query, session)
+        work = state.agent.web_answer(provider, text, query, session, writer)
     else:
         work = state.agent.answer(
             provider,
@@ -208,13 +216,17 @@ async def reply_to(
             result.usage.prompt_tokens,
             result.usage.completion_tokens,
         )
+    detail = "hands_free" if hands_free else None
+    if searched:
+        detail = "web, groq" if answer.cloud else "web"
+    meta.update(provider=result.provider, model=result.model)
     state.audit.record(
         "chat",
         "ok",
         prompt_tokens=result.usage.prompt_tokens,
         completion_tokens=result.usage.completion_tokens,
         latency_ms=elapsed_ms(),
-        detail="hands_free" if hands_free else "web" if searched else None,
+        detail=detail,
         **meta,
     )
     return {
@@ -228,7 +240,9 @@ async def reply_to(
         },
         "offer": offer,  # words for the "Search the web for this?" box, None: no box
         # None: not a web search
-        "web": {"sent": answer.sent, "sources": list(answer.sources)} if searched else None,
+        "web": {"sent": answer.sent, "sources": list(answer.sources), "groq": answer.cloud}
+        if searched
+        else None,
     }
 
 

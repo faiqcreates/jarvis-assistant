@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from app.audit import AuditLog
 from app.config import Settings
 from app.main import create_app
-from app.model.base import ChatMessage, ChatResult, ProviderError, ToolCall, Usage
+from app.model.base import ChatMessage, ChatProvider, ChatResult, ProviderError, ToolCall, Usage
 from app.voice.base import VoiceError
 from app.voice.wake import HandsFree
 
@@ -174,6 +174,7 @@ def build_app(
     launcher: Callable[[str], None] | None = None,
     hands_free: HandsFree | None = None,
     web_client: httpx.AsyncClient | None = None,
+    web_writer: ChatProvider | None = None,
     **settings: object,
 ) -> tuple[FastAPI, AuditLog]:
     audit = AuditLog(tmp_path / "jarvis.db")
@@ -186,6 +187,7 @@ def build_app(
         launcher=launcher or no_launch,
         hands_free=hands_free,
         web_client=web_client,
+        web_writer=web_writer,
     )
     return app, audit
 

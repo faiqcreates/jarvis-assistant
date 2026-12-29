@@ -220,7 +220,7 @@ Checked once in headless Edge with the real wake word, speech and chat models, W
 | Voice | While the switch is on, every spoken message waits for Send, not only searches. "Hey Jarvis" can't search |
 | Web text | Read by the local model with no tools, chat history or files. Search answers are not kept in the chat, so follow-up questions must be complete |
 | Links and dates | Straight from Tavily: http and https only, with the site name shown. Links written by the model are removed |
-| Local model only | Refused with Groq until the owner has seen the comparison |
+| Local model only | Changed after the comparison: see "Groq for search answers" below |
 | Limit | 30 a day (UTC), counted before sending, so failed and stopped searches count |
 | Saved | Time, result and count. No questions, results or key |
 
@@ -232,4 +232,28 @@ Checked once in headless Edge with the real local model and a **fake Tavily**: o
 
 **Owner's third try, with a real key (reported 2026-12-29): all 4 tests passed.** The Avengers question with edited words and a click, "search how far is the moon" at once, "search my files for budget" with no button, and "Hey Jarvis" with no button and no web search. This is one person and 4 tests, not a measure of how correct the answers are.
 
-**Not done yet:** the comparison with Groq.
+## Groq for search answers (2026-12-29)
+
+Comparison run by the owner: 10 public questions, once each, both models reading the same Tavily results.
+
+| | `qwen3:1.7b` (local) | `gpt-oss-20b` (Groq) |
+|---|---|---|
+| Main fact right | 9 of 10 | 9 of 10 |
+| Average time to write | 18.3 s | 0.6 s |
+| Latest Python version (3.15.3) | Wrong and sure of it: 3.14.3 | Said that the sources disagree, without the right version |
+| Question without an answer yet | Said so | Said so |
+
+Only the main fact of each answer was checked. The questions were easy and the test is small, so it shows a gain in speed, not in accuracy.
+
+| Topic | Decision |
+|---|---|
+| Approval | The owner approved Groq as an optional, off-by-default way to write web search answers. Only the question and public web results may go to it |
+| Switch | Works only while Web search is on. Off at every start and reload, and when Web search goes off. An orange sign stays in view |
+| What Groq gets | Fixed instructions, the search words and the cleaned Tavily results. The server ignores the switch for every message that isn't a real search, so files, chat and "Hey Jarvis" stay local |
+| If Groq fails | The error and the sources are shown. JARVIS doesn't switch models by itself |
+| Shown and logged | Each answer says that the words and results went to Groq. The log notes "web, groq", without the words |
+| `LLM_PROVIDER` | Stays `ollama`. With `groq`, web search is still refused |
+
+Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq was used in the comparison and in the owner's try below.
+
+**Owner's try with the real Groq (reported 2026-12-29): all 4 tests passed.** Both switches off at start and both signs shown, a quick search answer that said it was sent to Groq, a file request answered by the local model, and both signs gone after turning Web search off. This is one person and 4 tests, not a measure of how correct the answers are. Reaching Groq's real free limit was not tested.

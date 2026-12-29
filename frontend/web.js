@@ -5,12 +5,17 @@
 
 const Web = {
   on: false,
+  groq: false, // Groq writes the search answers. Only while web search is on
+  groqReady: false,
   searching: false, // a message that may be a search is being answered
 
   setup() {
     const box = $("web-switch");
     box.checked = false; // off after every reload
     box.addEventListener("change", () => this.set(box.checked));
+    const groq = $("groq-switch");
+    groq.checked = false;
+    groq.addEventListener("change", () => this.setGroq(groq.checked));
     this.load().catch(() => {});
   },
 
@@ -19,24 +24,49 @@ const Web = {
     $("web-switch").disabled = !(ok && data.ready);
     $("web-note").textContent = ok && !data.ready ? data.problem : "";
     $("web-note").hidden = !$("web-note").textContent;
+    this.groqReady = Boolean(ok && data.groq_ready);
+    $("groq-note").textContent = ok && data.ready && !data.groq_ready ? data.groq_problem : "";
+    $("groq-note").hidden = !$("groq-note").textContent;
   },
 
   set(on) {
     this.on = on;
     $("web-sign").hidden = !on;
+    $("groq-switch").disabled = !(on && this.groqReady);
     if (on) {
       addMessage("notice", 'Web search is on. Say "search ..." to search at once. For other questions I show a "Search the web" button. The words you search for go to Tavily, which stores them, so search only for public things.');
     } else {
+      if (this.groq) this.setGroq(false);
       this.removeOffer();
       if (this.searching) stop();
     }
+  },
+
+  setGroq(on) {
+    this.groq = on;
+    $("groq-switch").checked = on;
+    $("groq-sign").hidden = !on;
+    const note = $("web-offer-note");
+    if (note) note.textContent = this.offerNote();
+    if (on) {
+      addMessage("notice", "Groq now writes web search answers. It gets your search words and the web results, never files or earlier messages. Everything else stays with the local model.");
+    } else if (this.searching) {
+      stop();
+    }
+  },
+
+  offerNote() {
+    return this.groq
+      ? "Nothing is sent until you click. Then only the words in this box go to Tavily, and those words and the web results go to Groq."
+      : "Nothing is sent until you click. Then only the words in this box go to Tavily.";
   },
 
   about({ web, offer }, model) {
     if (!web) return typeof offer === "string" ? `Not from the web: may be wrong or out of date · ${model}` : model;
     if (!web.sent) return "Nothing was sent to the internet";
     const check = web.sources.length ? "May be wrong: check the sources · " : "";
-    return `Sent to Tavily: "${web.sent}" · ${check}${model}`;
+    const groq = web.groq ? " · Words and web results also sent to Groq" : "";
+    return `Sent to Tavily: "${web.sent}"${groq} · ${check}${model}`;
   },
 
   // "Search the web for this?" under the last answer. Enter does nothing here: only the button sends.
@@ -59,7 +89,8 @@ const Web = {
     button.textContent = "Search the web";
     const note = document.createElement("p");
     note.className = "muted";
-    note.textContent = "Nothing is sent until you click. Then only the words in this box go to Tavily.";
+    note.id = "web-offer-note";
+    note.textContent = this.offerNote();
     const update = () => { button.disabled = !input.value.trim(); };
     input.addEventListener("input", update);
     update();

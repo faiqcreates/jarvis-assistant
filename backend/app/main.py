@@ -61,6 +61,7 @@ def create_app(
     launcher: Callable[[str], None] = apps.launch,
     hands_free: HandsFree | None = None,
     web_client: httpx.AsyncClient | None = None,
+    web_writer: ChatProvider | None = None,
 ) -> FastAPI:
     owned_client: httpx.AsyncClient | None = None
     if provider is None:
@@ -68,6 +69,9 @@ def create_app(
             timeout=httpx.Timeout(settings.jarvis_request_timeout, connect=10.0)
         )
         provider = build_provider(settings, owned_client)
+        web_writer = web_writer or GroqProvider(
+            settings.groq_api_key, settings.groq_model, owned_client
+        )
     # Cheap to create: the speech model loads on first use.
     transcriber = transcriber or WhisperTranscriber(
         settings.jarvis_data_dir, settings.stt_model, settings.stt_threads
@@ -101,6 +105,8 @@ def create_app(
     # Off until the user turns it on. The wake word model loads then.
     app.state.hands_free = hands_free or HandsFree(model_folder(settings.jarvis_data_dir))
     app.state.web = web
+    # Groq. Used only to summarise a web search, and only while its own switch is on.
+    app.state.web_writer = web_writer
     app.state.sessions = SessionStore()
     app.state.policy = AccessPolicy(token, settings.jarvis_port)
     app.state.last_rate_limit = {}
