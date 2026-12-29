@@ -12,10 +12,24 @@ from typing import Any
 from app.activity import Activity
 from app.audit import AuditLog
 from app.claims import AppOutcome, check_reply
-from app.model.base import ChatMessage, ChatProvider, ChatResult, ToolCall, Usage
+from app.model.base import (
+    ChatMessage,
+    ChatProvider,
+    ChatResult,
+    ProviderError,
+    ToolCall,
+    Usage,
+)
 from app.policy import ToolPolicy
 from app.session import Session
 from app.tools.base import ToolError, ToolRefused, TurnContext
+from app.web.tavily import (
+    NO_SUMMARY,
+    NOTHING_FOUND,
+    WEB_TOOL,
+    summary_messages,
+    without_links,
+)
 
 MAX_TOOL_CALLS = 4
 APP_TOOL = "open_app"
@@ -29,6 +43,13 @@ class Answer:
     # and calls no tool. File results are never kept.
     history: tuple[ChatMessage, ...]
     from_files: bool = False  # the answer may contain file details
+
+
+@dataclass(frozen=True)
+class WebAnswer:
+    result: ChatResult
+    sent: str | None  # the words that went to Tavily, or None if nothing was sent
+    sources: tuple[dict[str, Any], ...] = ()  # title, url, site and date, straight from Tavily
 
 
 def _target(call: ToolCall) -> str:
@@ -77,6 +98,31 @@ class Agent:
         # An answer can also repeat file details from an earlier answer it was shown.
         from_files = context.untrusted_seen or any(m.from_files for m in messages)
         return Answer(result, (*steps, ChatMessage("assistant", checked.text)), from_files)
+
+    async def web_answer(
+        self, provider: ChatProvider, text: str, query: str, session: Session
+    ) -> WebAnswer:
+        """Search for the user's words, then let the model summarise the results.
+
+        The results are untrusted, so the model gets no tools, chat history or files here.
+        """
+        context = TurnContext(text, provider_is_local=provider.is_local, web_on=True)
+        call = ToolCall(WEB_TOOL, {"query": query})
+        data, item = await self._run(call, context, session)
+        fixed = ChatResult("", provider.name, provider.model)
+        if item.status != "ok":
+            sent = None if item.status == "refused" else query
+            return WebAnswer(replace(fixed, text=item.message), sent)
+        results = data["results"]
+        if not results:
+            return WebAnswer(replace(fixed, text=NOTHING_FOUND), query)
+        sources = tuple({k: r[k] for k in ("title", "url", "site", "date")} for r in results)
+        try:
+            result = await provider.chat(summary_messages(query, results))
+        except ProviderError as err:
+            return WebAnswer(replace(fixed, text=f"{NO_SUMMARY} {err.message}"), query, sources)
+        summary = without_links(result.text) or NO_SUMMARY
+        return WebAnswer(replace(result, text=summary, tool_calls=()), query, sources)
 
     def _record_not_called(self, name: str, code: str, message: str, session: Session) -> None:
         """The user asked for an app but the model called no tool: show that too."""

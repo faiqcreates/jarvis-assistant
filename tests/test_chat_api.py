@@ -29,6 +29,7 @@ async def test_chat_success_logs_metadata_and_counts_usage(tmp_path) -> None:
         "provider": "groq",
         "model": "fake-model",
         "usage": {"prompt_tokens": 5, "completion_tokens": 7},
+        "web": None,
     }
     sent = provider.calls[0]
     assert sent[0].role == "system" and sent[0].content == SYSTEM_PROMPT

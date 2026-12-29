@@ -44,6 +44,8 @@ class TurnContext:
     provider_is_local: bool
     # Asked with "Hey Jarvis", so it may be a TV or another person speaking.
     hands_free: bool = False
+    # The "Web search" switch was on when the user sent this message.
+    web_on: bool = False
     # Set once file names or contents have reached the model in this turn.
     untrusted_seen: bool = False
     # Characters of file text that may still go to the model in this turn.
@@ -67,6 +69,7 @@ class Tool:
     target: Callable[[Any], str]  # what the call is about, for the activity panel
     # Extra rule for this tool. Raises ToolRefused.
     guard: Callable[[Any, TurnContext], None] | None = None
+    for_model: bool = True  # False: started by the user's message, never offered to the model
 
     def schema(self) -> dict[str, Any]:
         params = self.args.model_json_schema()

@@ -26,6 +26,7 @@ ENV_VARS = (
     "LLM_PROVIDER",
     "GROQ_API_KEY",
     "GROQ_MODEL",
+    "TAVILY_API_KEY",
     "OLLAMA_URL",
     "OLLAMA_MODEL",
     "JARVIS_PORT",
@@ -172,6 +173,7 @@ def build_app(
     transcriber: FakeTranscriber | None = None,
     launcher: Callable[[str], None] | None = None,
     hands_free: HandsFree | None = None,
+    web_client: httpx.AsyncClient | None = None,
     **settings: object,
 ) -> tuple[FastAPI, AuditLog]:
     audit = AuditLog(tmp_path / "jarvis.db")
@@ -183,6 +185,7 @@ def build_app(
         transcriber=transcriber or FakeTranscriber(),
         launcher=launcher or no_launch,
         hands_free=hands_free,
+        web_client=web_client,
     )
     return app, audit
 

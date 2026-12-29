@@ -204,3 +204,24 @@ Checked once in headless Edge with the real wake word, speech and chat models, W
 **Owner's try with a real voice and microphone (reported 2026-12-29):** all 10 steps worked: off at start, the sign, a question, opening Notepad, no file reading, silence, Stop, switching off and off after a reload.
 
 **Second 2-hour mistake test (finished 2026-12-29):** 0 wrong wakes in 120 minutes (goal: no more than 1). **Passed.** Sound was heard 89% of the time. It was repeated because the first run passed exactly at the limit, and it started about 34 minutes after the "Start from silence" change was saved. Both full runs together: 1 wrong wake in 4 hours, so wrong wakes are still possible.
+
+## Web search (2026-12-29)
+
+| Topic | Decision |
+|---|---|
+| Approval | The owner accepted Tavily's data policy for public searches only. Plan and policy findings: `docs/WEB_SEARCH_PLAN.md` |
+| Switch | Off at every start and reload. The page sends its state with each message, so there is nothing to be left on in the server |
+| Who starts a search | Only the user's message: it must start with "search" or "look up". The model is never offered the tool, and the policy layer refuses any words that aren't the user's own |
+| "Search my files" | Messages that mention "my", files, folders, documents or a file name stay local, unless they say "search the web for" |
+| Refused, nothing sent | Email addresses, numbers of 9 or more digits, keys, several lines and more than 200 characters. This catches slips, not everything private |
+| Voice | While the switch is on, every spoken message waits for Send, not only searches. "Hey Jarvis" can't search |
+| Web text | Read by the local model with no tools, chat history or files. Search answers are not kept in the chat, so follow-up questions must be complete |
+| Links and dates | Straight from Tavily: http and https only, with the site name shown. Links written by the model are removed |
+| Local model only | Refused with Groq until the owner has seen the comparison |
+| Limit | 30 a day (UTC), counted before sending, so failed and stopped searches count |
+| Saved | Time, result and count. No questions, results or key |
+| No prompt hint | Telling the model that the user can search made it miss the file tool in 1 of 3 tries, so the page explains it instead |
+
+Checked once in headless Edge with the real local model and a **fake Tavily**: off at start, sign, answer with sources and dates, planted instructions (no app opened, no link shown), nothing found, credits used up, file request kept local, private-looking text refused, Stop, switching off during a search, a spoken search waiting for Send, and reload. A full-size search took about 17 seconds to summarise on the owner's laptop.
+
+**Not done yet:** a search with a real key, and the comparison with Groq.

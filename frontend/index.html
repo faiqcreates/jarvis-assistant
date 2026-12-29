@@ -8,6 +8,7 @@
   <script src="/static/voice.js" defer></script>
   <script src="/static/orb.js" defer></script>
   <script src="/static/wake.js" defer></script>
+  <script src="/static/web.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -15,6 +16,7 @@
     <h1>JARVIS</h1>
     <span id="badge" class="badge">Connecting…</span>
     <span id="mic-sign" class="badge mic-sign" role="status" hidden>● Microphone on</span>
+    <span id="web-sign" class="badge web-sign" role="status" hidden>● Web search on</span>
     <nav class="tabs" role="tablist">
       <button id="tab-chat" class="tab active" role="tab" aria-selected="true" aria-controls="view-chat">Chat</button>
       <button id="tab-log" class="tab" role="tab" aria-selected="false" aria-controls="view-log">Log</button>
@@ -45,7 +47,9 @@
           <button id="reset" type="button" class="secondary">New chat</button>
           <label class="switch"><input id="speak-replies" type="checkbox" checked> Speak replies</label>
           <label class="switch"><input id="wake-switch" type="checkbox" role="switch" autocomplete="off" aria-describedby="wake-note" disabled> "Hey Jarvis"</label>
+          <label class="switch"><input id="web-switch" type="checkbox" role="switch" autocomplete="off" aria-describedby="web-note" disabled> Web search</label>
         </div>
+        <p id="web-note" class="muted" hidden></p>
         <p id="wake-note" class="muted" hidden></p>
         <p id="voice-note" class="muted" hidden></p>
       </form>

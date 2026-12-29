@@ -109,6 +109,14 @@ class AuditLog:
                 (day, provider, model, prompt_tokens, completion_tokens),
             )
 
+    def requests_today(self, provider: str) -> int:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(requests), 0) FROM usage_daily WHERE day = ? AND provider = ?",
+                (_now().date().isoformat(), provider),
+            ).fetchone()
+        return int(row[0])
+
     def recent(self, limit: int = 100) -> list[dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
