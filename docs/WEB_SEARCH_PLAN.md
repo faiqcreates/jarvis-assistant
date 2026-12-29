@@ -5,7 +5,7 @@
 - [x] The owner has accepted Tavily's data policy, **for public searches only**
 - [x] The owner has approved this plan
 - [x] The owner has tried it with a real key: two tries failed and were fixed, then all 4 tests passed
-- [ ] The local model and Groq are compared (`scripts/compare_web.py`)
+- [x] The local model and Groq are compared (`scripts/compare_web.py`). The owner chose Groq as an option, off by default
 
 The owner has confirmed being over 18, which Tavily requires. This moves web search ahead of email.
 

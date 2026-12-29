@@ -52,6 +52,7 @@ class WebAnswer:
     result: ChatResult
     sent: str | None  # the words that went to Tavily, or None if nothing was sent
     sources: tuple[dict[str, Any], ...] = ()  # title, url, site and date, straight from Tavily
+    cloud: bool = False  # the question and results were also sent to Groq
 
 
 def _target(call: ToolCall) -> str:
@@ -104,12 +105,19 @@ class Agent:
         return Answer(result, (*steps, ChatMessage("assistant", final)), from_files)
 
     async def web_answer(
-        self, provider: ChatProvider, text: str, query: str | None, session: Session
+        self,
+        provider: ChatProvider,
+        text: str,
+        query: str | None,
+        session: Session,
+        writer: ChatProvider | None = None,
     ) -> WebAnswer:
         """Search for the user's words, then let the model summarise the results.
 
         The results are untrusted, so the model gets no tools, chat history or files here.
         Without a query the request was unclear, so nothing is sent.
+        `writer` is the cloud model if the user chose it. It gets the same: the search words and
+        the public results, nothing else.
         """
         fixed = ChatResult("", provider.name, provider.model)
         if query is None:
@@ -124,12 +132,15 @@ class Agent:
         if not results:
             return WebAnswer(replace(fixed, text=NOTHING_FOUND), query)
         sources = tuple({k: r[k] for k in ("title", "url", "site", "date")} for r in results)
+        cloud = writer is not None
         try:
-            result = await provider.chat(summary_messages(query, results))
+            result = await (writer or provider).chat(summary_messages(query, results))
         except ProviderError as err:
-            return WebAnswer(replace(fixed, text=f"{NO_SUMMARY} {err.message}"), query, sources)
+            return WebAnswer(
+                replace(fixed, text=f"{NO_SUMMARY} {err.message}"), query, sources, cloud
+            )
         summary = without_links(result.text) or NO_SUMMARY
-        return WebAnswer(replace(result, text=summary, tool_calls=()), query, sources)
+        return WebAnswer(replace(result, text=summary, tool_calls=()), query, sources, cloud)
 
     def _record_not_called(self, name: str, code: str, message: str, session: Session) -> None:
         """The user asked for an app but the model called no tool: show that too."""

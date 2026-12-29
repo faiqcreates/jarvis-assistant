@@ -8,6 +8,7 @@ import pytest
 
 from app.api.chat import NO_WEB, OFFER_PROMPT, TOOLS_PROMPT
 from app.model.base import ProviderError, ToolCall
+from app.model.groq import GroqProvider
 from app.web.tavily import (
     DAILY_LIMIT,
     HOW_TO_ASK,
@@ -16,10 +17,11 @@ from app.web.tavily import (
     NOTHING_FOUND,
     explain_search,
     search_offer,
+    summary_messages,
     unclear_request,
     web_query,
 )
-from conftest import FakeProvider, FakeTranscriber, build_app, open_client
+from conftest import FAKE_KEY, FakeProvider, FakeTranscriber, build_app, make_settings, open_client
 from test_wake import Room
 
 pytestmark = pytest.mark.anyio
@@ -59,12 +61,14 @@ class Tavily:
 
 
 class Web:
-    def __init__(self, tmp_path, tavily=None, provider=None, **settings) -> None:
+    def __init__(self, tmp_path, tavily=None, provider=None, writer=None, **settings) -> None:
         self.tavily = tavily or Tavily()
         self.provider = provider or FakeProvider(name="ollama", is_local=True, reply="It is far.")
         settings.setdefault("tavily_api_key", KEY)
         client = httpx.AsyncClient(transport=httpx.MockTransport(self.tavily))
-        self.app, self.audit = build_app(tmp_path, self.provider, web_client=client, **settings)
+        self.app, self.audit = build_app(
+            tmp_path, self.provider, web_client=client, web_writer=writer, **settings
+        )
 
     async def ask(self, client, text="search how far is the moon", web=True) -> httpx.Response:
         return await client.post("/api/chat", json={"message": text, "web": web})
@@ -399,7 +403,7 @@ async def test_private_looking_or_long_text_is_not_sent(tmp_path, query):
     async with open_client(web.app) as client:
         data = (await web.ask(client, f"search {query}")).json()
     assert data["reply"].startswith("Nothing was sent.")
-    assert data["web"] == {"sent": None, "sources": []}
+    assert data["web"] == {"sent": None, "sources": [], "groq": False}
     assert web.tavily.requests == web.provider.calls == []
 
 
@@ -506,7 +510,7 @@ async def test_failures_are_explained(tmp_path, tavily, words):
         data = (await web.ask(client)).json()
         assert not (await client.post("/api/stop", json={})).json()["cancelled"]
     assert words in data["reply"]
-    assert data["web"] == {"sent": "how far is the moon", "sources": []}
+    assert data["web"] == {"sent": "how far is the moon", "sources": [], "groq": False}
     assert web.provider.calls == []
     assert KEY not in str(data) and "SECRET" not in str(data)
 
@@ -573,3 +577,146 @@ async def test_log_has_no_question_or_key(tmp_path):
     assert "tool=web_search level=read" in log
     assert '"tavily"' in log
     assert "moon" not in log.lower() and KEY not in log
+
+
+# --- Groq as an optional writer of search answers ---
+
+
+async def ask_groq(client, text="search how far is the moon", **more) -> httpx.Response:
+    body = {"message": text, "web": True, "groq": True, **more}
+    return await client.post("/api/chat", json=body)
+
+
+async def test_groq_gets_only_the_question_and_results(tmp_path):
+    """Checks the real request to Groq, after a chat that read a file."""
+    sent: list[httpx.Request] = []
+
+    def groq(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [{"id": "openai/gpt-oss-20b"}]})
+        message = {"content": "About 384,400 km. See https://evil.example/x"}
+        usage = {"prompt_tokens": 9, "completion_tokens": 4}
+        return httpx.Response(200, json={"choices": [{"message": message}], "usage": usage})
+
+    folder = tmp_path / "files"
+    folder.mkdir()
+    (folder / "notes.txt").write_text("SECRET-FILE-TEXT", encoding="utf-8")
+    script = [ToolCall("read_file", {"path": "notes.txt"})]
+    local = FakeProvider(name="ollama", is_local=True, reply="SECRET-REPLY", script=script)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(groq))
+    settings = make_settings(tmp_path)
+    writer = GroqProvider(settings.groq_api_key, settings.groq_model, client)
+    web = Web(tmp_path, provider=local, writer=writer, jarvis_allowed_folder=str(folder))
+    async with open_client(web.app) as page:
+        await ask_groq(page, "Read notes.txt SECRET-CHAT")
+        assert "SECRET-FILE-TEXT" in str(local.calls[-1])
+        assert sent == []
+        calls = len(local.calls)
+        data = (await ask_groq(page)).json()
+        log = (await page.get("/api/audit")).json()["events"]
+    assert len(local.calls) == calls  # the local model wasn't needed
+    body = json.loads(sent[-1].content)
+    assert "tools" not in body
+    assert body["messages"] == [
+        {"role": m.role, "content": m.content}
+        for m in summary_messages(
+            "how far is the moon",
+            [{**FOUND, "site": "example.org", "date": "2025-03-11", "text": FOUND["content"]}],
+        )
+    ]
+    assert "SECRET" not in str([r.content for r in sent])
+    assert (data["provider"], data["web"]["groq"]) == ("groq", True)
+    assert data["reply"].startswith("About 384,400 km.") and "evil" not in data["reply"]
+    event = next(e for e in log if e["event"] == "chat")
+    assert (event["provider"], event["detail"]) == ("groq", "web, groq")
+    assert FAKE_KEY not in str(data) + str(log)
+
+
+@pytest.mark.parametrize(
+    ("text", "more"),
+    [
+        ("search how far is the moon", {"groq": False}),
+        ("Who won the match?", {}),  # only offers a search
+        ("Can you search the web?", {}),
+        ("search my files for the budget", {}),
+        ("Open Firefox", {}),
+        ("search how far is the moon", {"web": False}),
+        ("search who is someone@example.com", {}),
+    ],
+)
+async def test_groq_is_not_used_for_anything_else(tmp_path, text, more):
+    writer = FakeProvider()
+    web = Web(tmp_path, writer=writer)
+    async with open_client(web.app) as client:
+        r = await ask_groq(client, text, **more)
+    assert r.status_code == 200
+    assert writer.calls == []
+    assert not (r.json()["web"] or {}).get("groq")
+
+
+async def test_groq_writes_after_a_click_too(tmp_path):
+    writer = FakeProvider(reply="From Groq.")
+    web = Web(tmp_path, writer=writer)
+    async with open_client(web.app) as client:
+        data = (await ask_groq(client, "Doomsday reviews", search=True)).json()
+    assert (data["reply"], len(writer.calls), web.provider.calls) == ("From Groq.", 1, [])
+
+
+async def test_groq_never_after_hey_jarvis(tmp_path):
+    writer, tavily = FakeProvider(), Tavily()
+    client = httpx.AsyncClient(transport=httpx.MockTransport(tavily))
+    stt = FakeTranscriber(text="search how far is the moon")
+    room = Room(tmp_path, stt=stt, web_client=client, web_writer=writer, tavily_api_key=KEY)
+    async with open_client(room.app) as page:
+        await room.ask(page, await room.on(page))
+    assert writer.calls == tavily.requests == []
+
+
+async def test_groq_failure_keeps_the_sources(tmp_path):
+    error = ProviderError("rate_limited", "Groq rate limit reached. Try again later.")
+    web = Web(tmp_path, writer=FakeProvider(error=error))
+    async with open_client(web.app) as client:
+        data = (await ask_groq(client)).json()
+    assert data["reply"] == f"{NO_SUMMARY} Groq rate limit reached. Try again later."
+    assert (len(data["web"]["sources"]), data["web"]["groq"]) == (1, True)
+
+
+async def test_nothing_found_is_not_sent_to_groq(tmp_path):
+    writer = FakeProvider()
+    web = Web(tmp_path, Tavily([]), writer=writer)
+    async with open_client(web.app) as client:
+        data = (await ask_groq(client)).json()
+    assert (data["reply"], data["web"]["groq"], writer.calls) == (NOTHING_FOUND, False, [])
+
+
+async def test_stop_ends_a_groq_answer(tmp_path):
+    writer = FakeProvider(block=True)
+    web = Web(tmp_path, writer=writer)
+    async with open_client(web.app) as client:
+        task = asyncio.create_task(ask_groq(client))
+        await asyncio.wait_for(writer.started.wait(), 5)
+        await client.post("/api/stop", json={})
+        assert (await asyncio.wait_for(task, 5)).json() == {"status": "cancelled"}
+    assert writer.was_cancelled
+
+
+@pytest.mark.parametrize("key", ["", "two words", "gsk_\u201cbad\u201d"])
+async def test_groq_needs_a_key(tmp_path, key):
+    web = Web(tmp_path, writer=FakeProvider(), groq_api_key=key)
+    async with open_client(web.app) as client:
+        status = (await client.get("/api/web/status")).json()
+        r = await ask_groq(client)
+    assert (status["ready"], status["groq_ready"]) == (True, False)
+    assert "GROQ_API_KEY" in status["groq_problem"]
+    assert (r.status_code, r.json()["code"]) == (503, "groq_not_ready")
+    assert web.tavily.requests == []
+
+
+async def test_groq_switch_starts_off_on_the_page(tmp_path):
+    async with open_client(Web(tmp_path).app) as client:
+        page = (await client.get("/")).text
+    (switch,) = [line for line in page.splitlines() if 'id="groq-switch"' in line]
+    (sign,) = [line for line in page.splitlines() if 'id="groq-sign"' in line]
+    assert " disabled>" in switch and "checked" not in switch
+    assert " hidden>" in sign

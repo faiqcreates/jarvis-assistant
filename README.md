@@ -23,7 +23,7 @@ A voice-first personal assistant for one user on Windows 11. It runs on your own
 | Chat and voice | Yes | Yes |
 | Files and apps | Yes | No, always off |
 | Your messages go to | This computer only, except web searches you start | Groq: use made-up data only |
-| Web search | Yes, with a free Tavily key | No |
+| Web search | Yes, with a free Tavily key. Groq can write the answers if you turn that on | No |
 | Needs | About 1.4 GB for the model | Internet and a free API key |
 
 ## Setup
@@ -101,7 +101,7 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
 - Text inside files is treated as data. It can't open apps or reach other files.
 - File contents never go to Groq, and Ollama's cloud-hosted models are refused.
 - The server listens on `127.0.0.1` only, needs a new login for each run and refuses requests from other websites.
-- With web search on, only the words you search for go to Tavily. Web text is treated as data and can't open apps or read files.
+- With web search on, only the words you search for go to Tavily. If you also turn on Groq for search answers, those words and the web results go to Groq. Web text is treated as data and can't open apps or read files.
 - Conversations and tool activity stay in memory and are gone when JARVIS stops. Audio is never saved. The microphone is open only while you hold Talk or while "Hey Jarvis" is on. The audit log in `data\jarvis.db` holds only times, results and token counts.
 
 More in the [security model](SECURITY.md).
@@ -144,7 +144,13 @@ Needs `LLM_PROVIDER=ollama` and a free key from [Tavily](https://app.tavily.com)
 - **Answers can be wrong,** so check the sources. Dates are Tavily's estimate. JARVIS forgets a search answer, so ask follow-up questions in full.
 - At most 30 searches a day.
 
-`scripts/compare_web.py` compares the local model with Groq on 10 public questions. It uses 10 searches.
+**Faster answers with Groq (optional, off by default).** The local model needs about 18 seconds to write a search answer; Groq needs under a second. Put a free `GROQ_API_KEY` in `.env` (keep `LLM_PROVIDER=ollama`), restart JARVIS, turn on **Web search**, then **Groq for search answers**.
+- An orange "Groq writes search answers" sign stays in view while it is on. It goes off with Web search and at every start and reload.
+- **Groq gets only the words you search for and the public web results,** never files or earlier messages. Everything else stays with the local model.
+- Groq says it doesn't keep this by default, but may log it for up to 30 days to look into faults or abuse. The free plan is rate limited.
+- It is faster, but not proven to be more accurate: both got 9 of 10 test questions right.
+
+`scripts/compare_web.py` repeats that comparison. It uses 10 searches.
 
 ## If something doesn't work
 | Problem | Try |

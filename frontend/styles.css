@@ -53,6 +53,7 @@ body { margin: 0; }
 .badge.local { color: var(--local); background: var(--local-bg); border-color: transparent; }
 .mic-sign { color: #fff; background: #b3261e; border-color: transparent; font-weight: 600; }
 .web-sign { color: #fff; background: #1f4fbf; border-color: transparent; font-weight: 600; }
+.groq-sign { color: #fff; background: #8a4b00; border-color: transparent; font-weight: 600; }
 .tabs { margin-left: auto; display: flex; gap: 0.25rem; }
 .tab { background: none; color: var(--muted); border: 1px solid transparent; }
 .tab.active { color: var(--text); border-color: var(--line); background: var(--bg); }

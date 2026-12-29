@@ -20,7 +20,21 @@ def web_problem(request: Request) -> tuple[int, str, str] | None:
     return (503, "web_not_ready", problem) if problem else None
 
 
+def groq_problem(request: Request) -> str | None:
+    """Why Groq can't write search answers. Never includes the key."""
+    key = request.app.state.settings.groq_api_key.get_secret_value().strip()
+    if request.app.state.web_writer is None or not key or not key.isascii() or " " in key:
+        return "To use Groq for search answers, put GROQ_API_KEY in .env, then restart JARVIS."
+    return None
+
+
 @router.get("/status")
 async def status(request: Request, session: SessionDep) -> dict[str, Any]:
     problem = web_problem(request)
-    return {"ready": problem is None, "problem": problem[2] if problem else None}
+    groq = groq_problem(request)
+    return {
+        "ready": problem is None,
+        "problem": problem[2] if problem else None,
+        "groq_ready": groq is None,
+        "groq_problem": groq,
+    }

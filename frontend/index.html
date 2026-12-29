@@ -17,6 +17,7 @@
     <span id="badge" class="badge">Connecting…</span>
     <span id="mic-sign" class="badge mic-sign" role="status" hidden>● Microphone on</span>
     <span id="web-sign" class="badge web-sign" role="status" hidden>● Web search on</span>
+    <span id="groq-sign" class="badge groq-sign" role="status" hidden>● Groq writes search answers</span>
     <nav class="tabs" role="tablist">
       <button id="tab-chat" class="tab active" role="tab" aria-selected="true" aria-controls="view-chat">Chat</button>
       <button id="tab-log" class="tab" role="tab" aria-selected="false" aria-controls="view-log">Log</button>
@@ -48,8 +49,10 @@
           <label class="switch"><input id="speak-replies" type="checkbox" checked> Speak replies</label>
           <label class="switch"><input id="wake-switch" type="checkbox" role="switch" autocomplete="off" aria-describedby="wake-note" disabled> "Hey Jarvis"</label>
           <label class="switch"><input id="web-switch" type="checkbox" role="switch" autocomplete="off" aria-describedby="web-note" disabled> Web search</label>
+          <label class="switch"><input id="groq-switch" type="checkbox" role="switch" autocomplete="off" aria-describedby="groq-note" disabled> Groq for search answers</label>
         </div>
         <p id="web-note" class="muted" hidden></p>
+        <p id="groq-note" class="muted" hidden></p>
         <p id="wake-note" class="muted" hidden></p>
         <p id="voice-note" class="muted" hidden></p>
       </form>
