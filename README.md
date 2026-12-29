@@ -42,7 +42,7 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
    winget install --id Git.Git -e
    winget install --id Ollama.Ollama -e
    ```
-2. **Get the code** (while the repository is private, you need access to it):
+2. **Get the code:**
    ```powershell
    git clone https://github.com/faiqcreates/jarvis-assistant.git
    cd jarvis-assistant

@@ -24,7 +24,7 @@ Document priority: `SECURITY.md` first, then `docs/CLAUDE_CODE_MASTER_PLAN.md`, 
 | Packages | Installed only with `.venv\Scripts\python -m pip` |
 | Build / lint / test | setuptools, ruff, pytest. Package found under `backend/` so `import app` works |
 | CI | GitHub Actions on `windows-latest`, Python 3.12, no secrets, read-only token |
-| Repo | Private GitHub repo. Branch per phase: `phase-N-name`. PRs are merged by the owner only |
+| Repo | Private GitHub repo at first (see "Going public"). Branch per phase: `phase-N-name`. PRs are merged by the owner only |
 | Git identity | Repo-local, GitHub no-reply email |
 | Ollama | Installed in Phase 1 |
 
@@ -143,8 +143,8 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 |---|---|
 | Secret scan | No secrets found in 28 commits on all branches (122 file versions), commit messages, 5 pull requests or the GitHub Actions logs. Done with a one-off pattern and randomness check, not a dedicated scanner. The only match is the deliberately fake key in `tests/conftest.py` |
 | Files that must stay private | `.env`, databases, logs, audio and token files were never committed |
-| Personal data | The five merge commits made on GitHub carry a personal email address as author. All other commits use the GitHub no-reply address. **Decide before making the repo public** |
-| Licence | None yet, so others have no right to reuse the code. The owner decides |
+| Personal data | Five merge commits made on GitHub carried a personal email address as author. Solved on 2026-12-30: see "Going public" |
+| Licence | None at the time. MIT since 2026-12-30 |
 | README steps | Followed in a fresh copy: install, settings, start, a chat and a refused app all worked. The Python, Git, Ollama and model downloads were not repeated, because they were already on the computer |
 | Screenshot | One, taken by the owner (`docs/images/refused.png`) and checked for private details |
 | Still needed | The owner's approval to merge, tag and publish |
@@ -266,8 +266,8 @@ Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq w
 | Owner's tests | All features were tried by the owner, and the results are recorded above. One person, one laptop |
 | Secret scan | No secrets found in all commits on all branches, commit messages, pull requests, comments, the v0.1.0 release and 33 GitHub Actions logs. The real keys in `.env` were compared with all of these and with the local log and result files: no match. One-off pattern and randomness check, not a dedicated scanner. The only matches are fake keys and test words in `tests/` |
 | Files that must stay private | `.env`, databases, logs, audio, wake word models and token files were never committed |
-| Personal data | Five older merge commits still carry a personal email address as author. Newer ones use the GitHub no-reply address. **Decide before making the repo public** |
-| Licence of this code | Still none, so others have no right to reuse it. The owner decides |
+| Personal data | The same five merge commits. Solved on 2026-12-30: see "Going public" |
+| Licence of this code | None at the time. MIT since 2026-12-30 |
 | Licence of the "Hey Jarvis" models | CC BY-NC-SA 4.0, non-commercial use only. Not in this repository. Stated in the README |
 | README steps | Followed in a fresh copy: install, settings, start, a chat, a refused app and the "Hey Jarvis" model download worked, and the optional features explained what they need. Python, Git, Ollama, the chat model and the speech model were not downloaded again |
 | Screenshot | `docs/images/v0.2.png`, made with a fake Tavily and a fake Groq, and said so in the README |
@@ -279,3 +279,7 @@ Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq w
 |---|---|
 | Licence | MIT for this code, in the name Muhammad Faiq, chosen by the owner. It allows commercial use. The "Hey Jarvis" models are separate and stay non-commercial |
 | Credit | openWakeWord is named in the README, because the listening steps follow its code (Apache 2.0) |
+| Clean copy | This repository is a copy of the original, which stays private. Files, dates and messages are the same. Only the personal email address of five merge commits was replaced with the GitHub no-reply address, so commit IDs differ from the original |
+| Old pull requests | "PR #1" to "PR #13" in the notes and commit messages up to 2026-12-30 mean pull requests in the original repository. Numbers start again here |
+| Releases | v0.1.0 and v0.2.0 were made again here with the same files and notes |
+| Final check | No secrets, private email address, phone number or Windows user name found in any commit, tag, file or release. Own pattern check, not a dedicated scanner |
