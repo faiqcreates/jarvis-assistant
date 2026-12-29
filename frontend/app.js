@@ -179,7 +179,7 @@ async function submitText(text, spoken, handsFreeRun) {
   Speaker.cancel();
   const mine = ++turn;
   addMessage("user", text);
-  Web.searching = !handsFreeRun && Web.on && /search|look\s+up/i.test(text);
+  Web.searching = !handsFreeRun && Web.on && /search|look|google/i.test(text);
   controller = new AbortController();
   setPhase("thinking");
   const stopWatching = watchActivity();

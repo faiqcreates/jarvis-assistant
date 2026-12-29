@@ -24,7 +24,7 @@ Check again before building, because the terms can change without notice.
 
 ## How it works
 1. A "Web search" switch, off at every start and reload. A "Web search on" sign stays in view while it is on.
-2. Even then, only messages that start with "search" or "look up" are searched.
+2. Even then, only messages that ask for it are searched, such as "search ...", "can you search for ..." or "please look up ...".
 3. The exact words sent are shown. Spoken searches wait for the user to check them and press Send.
 4. A short answer with sources and dates.
 

@@ -7,7 +7,16 @@ import httpx
 import pytest
 
 from app.model.base import ProviderError, ToolCall
-from app.web.tavily import DAILY_LIMIT, MAX_CONTENT_CHARS, NO_SUMMARY, NOTHING_FOUND, web_query
+from app.web.tavily import (
+    DAILY_LIMIT,
+    HOW_TO_ASK,
+    MAX_CONTENT_CHARS,
+    NO_SUMMARY,
+    NOTHING_FOUND,
+    explain_search,
+    unclear_request,
+    web_query,
+)
 from conftest import FakeProvider, FakeTranscriber, build_app, open_client
 from test_wake import Room
 
@@ -71,6 +80,40 @@ class Web:
         ("Jarvis, search the web for PDF files", "PDF files"),
         ("search online for my favourite band", "my favourite band"),
         ("search web design courses", "web design courses"),
+        # The owner's first real try, which failed, and other natural requests.
+        (
+            "Can you search for me who died in Avengers Doomsday?",
+            "who died in Avengers Doomsday?",
+        ),
+        ("can you search for the height of K2", "the height of K2"),
+        ("Can you search for me, who won the match?", "who won the match?"),
+        ("Hey Jarvis, could you please search the web for K2", "K2"),
+        ("Hello. Would you look up K2 for me please?", "K2"),
+        ("please look up the weather in Lahore", "the weather in Lahore"),
+        ("I want you to search for K2", "K2"),
+        ("I\u2019d like you to look up K2", "K2"),
+        ("Can you do a quick web search for K2?", "K2?"),
+        ("Can you search and tell me who won?", "who won?"),
+        ("Can you search online and find out who won?", "who won?"),
+        ("Can you look K2 up online?", "K2"),
+        ("Can you google K2?", "K2?"),
+        ("search games to play online", "games to play online"),
+        ("search best laptop of 2026", "best laptop of 2026"),
+        # Not asked for.
+        ("Who died in Avengers Doomsday?", None),
+        ("Don't search the web. Who won?", None),
+        ("Can you search for K2 without using the internet?", None),
+        ("Can you explain how Google search works?", None),
+        ("Google was founded in 1998, right?", None),
+        ("Look who just showed up", None),
+        ("I was looking up at the sky", None),
+        ("I want to search for a new job", None),
+        ("Can you research the moon?", None),
+        # Unclear: nothing to send.
+        ("Can you search?", None),
+        ("Can you search the web?", None),
+        ("Can you look it up?", None),
+        ("Can you search for me?", None),
         ("search", None),
         ("How do I search?", None),
         ("research the moon", None),
@@ -80,10 +123,55 @@ class Web:
         ("Search notes.txt for the budget", None),
         ("look up the budget in the documents", None),
         (r"search C:\JarvisTest", None),
+        ("Can you search my files for the budget?", None),
+        ("Can you search for me in my notes who owes money?", None),
+        ("Please look up the total in budget.xlsx", None),
+        ("Could you look my budget up?", None),
+        ("Can you search this computer for photos?", None),
+        ("Can you search my files for games to play online", None),
     ],
 )
 def test_which_words_are_searched(message, query):
     assert web_query(message) == query
+
+
+@pytest.mark.parametrize(
+    ("message", "unclear"),
+    [
+        ("Can you search?", True),
+        ("Can you search the web?", True),
+        ("search", True),
+        ("Who won? Can you look it up?", True),
+        ("I need the score, please search for it", True),
+        ("Could you check online who won?", True),
+        ("Can you search for K2?", False),  # clear, so it is searched
+        ("Can you search my files?", False),
+        ("Who won the match?", False),
+        ("Can you explain how Google search works?", False),
+        ("Please don't search the web", False),
+    ],
+)
+def test_unclear_requests(message, unclear):
+    assert unclear_request(message) is unclear
+
+
+@pytest.mark.parametrize(
+    ("message", "reply", "shown"),
+    [
+        ("Who won?", "I don't have search functions.", HOW_TO_ASK),
+        ("Who won?", "I\u2019m sorry, I can\u2019t browse the web.", HOW_TO_ASK),
+        ("Who won?", "Maybe Peru. I cannot search online.", f"Maybe Peru.\n\n{HOW_TO_ASK}"),
+        ("Who won?", "Peru won.", "Peru won."),
+        (
+            "Is there internet on the Moon?",
+            "No, there is no internet.",
+            "No, there is no internet.",
+        ),
+        ("Read my notes", "I couldn't search that folder.", "I couldn't search that folder."),
+    ],
+)
+def test_never_says_search_is_impossible(message, reply, shown):
+    assert explain_search(message, reply) == shown
 
 
 # --- Normal use ---
@@ -147,6 +235,35 @@ async def test_off_by_default_and_when_the_switch_is_off(tmp_path):
         assert r.json()["web"] is None
         await web.ask(client, web=False)
         await web.ask(client, "How far is the moon?", web=True)
+    assert web.tavily.requests == []
+
+
+async def test_the_owners_words_are_searched(tmp_path):
+    web = Web(tmp_path)
+    async with open_client(web.app) as client:
+        data = (
+            await web.ask(client, "Can you search for me who died in Avengers Doomsday?")
+        ).json()
+    assert web.tavily.queries == ["who died in Avengers Doomsday?"]
+    assert data["web"]["sources"]
+
+
+async def test_unclear_request_explains_and_sends_nothing(tmp_path):
+    web = Web(tmp_path)
+    async with open_client(web.app) as client:
+        data = (await web.ask(client, "Can you search the web?")).json()
+    assert (data["reply"], data["web"]["sent"]) == (HOW_TO_ASK, None)
+    assert web.tavily.requests == web.provider.calls == []
+
+
+async def test_model_saying_it_cannot_search_is_corrected(tmp_path):
+    reply = "I don't have any search functions."
+    web = Web(tmp_path, provider=FakeProvider(name="ollama", is_local=True, reply=reply))
+    async with open_client(web.app) as client:
+        assert (await web.ask(client, "Who won?")).json()["reply"] == HOW_TO_ASK
+        await web.ask(client, "Thanks")
+        assert reply not in str(web.provider.calls[1])  # not remembered either
+        assert (await web.ask(client, "Who won?", web=False)).json()["reply"] == reply
     assert web.tavily.requests == []
 
 

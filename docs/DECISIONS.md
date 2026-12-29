@@ -211,8 +211,9 @@ Checked once in headless Edge with the real wake word, speech and chat models, W
 |---|---|
 | Approval | The owner accepted Tavily's data policy for public searches only. Plan and policy findings: `docs/WEB_SEARCH_PLAN.md` |
 | Switch | Off at every start and reload. The page sends its state with each message, so there is nothing to be left on in the server |
-| Who starts a search | Only the user's message: it must start with "search" or "look up". The model is never offered the tool, and the policy layer refuses any words that aren't the user's own |
-| "Search my files" | Messages that mention "my", files, folders, documents or a file name stay local, unless they say "search the web for" |
+| Who starts a search | Only the user's message: it must start with a request such as "search", "can you search for" or "please look up". The model is never offered the tool, and the policy layer refuses any words that aren't the user's own |
+| "Search my files" | Messages that mention "my", files, folders, documents, notes or a file name stay local, unless they say "search the web for" |
+| Unclear requests | "Can you search the web?" or "Who won? Can you look it up?" send nothing and get a fixed reply on how to ask. If the model still says it can't search, code replaces that sentence with the same advice |
 | Refused, nothing sent | Email addresses, numbers of 9 or more digits, keys, several lines and more than 200 characters. This catches slips, not everything private |
 | Voice | While the switch is on, every spoken message waits for Send, not only searches. "Hey Jarvis" can't search |
 | Web text | Read by the local model with no tools, chat history or files. Search answers are not kept in the chat, so follow-up questions must be complete |
@@ -224,4 +225,6 @@ Checked once in headless Edge with the real wake word, speech and chat models, W
 
 Checked once in headless Edge with the real local model and a **fake Tavily**: off at start, sign, answer with sources and dates, planted instructions (no app opened, no link shown), nothing found, credits used up, file request kept local, private-looking text refused, Stop, switching off during a search, a spoken search waiting for Send, and reload. A full-size search took about 17 seconds to summarise on the owner's laptop.
 
-**Not done yet:** a search with a real key, and the comparison with Groq.
+**Owner's first try (reported 2026-12-29): failed.** "Can you search for me who died in Avengers Doomsday?" was not searched, and JARVIS said it has no search functions, because only messages starting with "search" or "look up" counted. Requests in natural words are now accepted.
+
+**Not done yet:** a second try by the owner, and the comparison with Groq.

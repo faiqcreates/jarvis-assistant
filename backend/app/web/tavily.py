@@ -1,7 +1,7 @@
 """Web search with Tavily: https://docs.tavily.com/documentation/api-reference/endpoint/search
 
 Tavily keeps the questions it gets, so only the user's own words are sent, and only when a typed
-message starts with "search" or "look up" while the switch is on. Results are untrusted.
+message asks for a web search while the switch is on. Results are untrusted.
 """
 
 import json
@@ -43,15 +43,55 @@ BAD_KEY = "Tavily refused the key. Check TAVILY_API_KEY in .env, then restart JA
 
 # ---------- What may be sent ----------
 
-COMMAND = re.compile(
-    r"^\s*(?:(?:please|hey|ok|okay|jarvis)\b[\s,]*)*(?:search|look\s+up)\b[\s:,]*", re.I
+FILLER = r"(?:please|hey|hi|hello|ok|okay|jarvis|now|so|also|just|quickly|then|well)\b[\s,.!]*"
+REQUEST = (
+    r"(?:(?:can|could|will|would)\s+you|i\s+(?:want|need)\s+you\s+to|"
+    r"i(?:'d|\s+would)\s+like\s+you\s+to|go\s+ahead\s+and|try\s+to)\b[\s,]*"
 )
+SEARCH = (
+    r"(?:(?:web\s+)?search(?:\s+up)?|look\s+up|"
+    r"(?:do|run)\s+an?\s+(?:quick\s+)?(?:web\s+|internet\s+|online\s+|google\s+)?search)\b"
+)
+# "Search ...", "Please look up ...", "Can you search for me ...". It must start the message, so
+# "How do I search?" and "Don't search" aren't searches.
+COMMAND = re.compile(rf"^\s*(?:{FILLER}|{REQUEST})*{SEARCH}[\s:,]*", re.I)
+# "Google" and "look ... up" have other meanings, so they need "please" or "can you" first.
+POLITE = rf"^\s*(?:{FILLER})*(?:please\s+|{REQUEST})(?:{FILLER})*"
+GOOGLE = re.compile(rf"{POLITE}google\b[\s:,]*", re.I)
+LOOK_X_UP = re.compile(
+    rf"{POLITE}look\s+(.+?)\s+up(?:\s+(?:online|for\s+me|please))*[\s.?!]*$", re.I
+)
+FOR_ME = re.compile(r"^for\s+me\b[\s,:]*", re.I)
 ON_THE_WEB = re.compile(
-    r"^(?:on\s+)?(?:(?:the\s+)?(?:web|internet)|online)(?:\s+(?:for|about)\b|\s*:)\s*", re.I
+    r"^(?:(?:on|in)\s+)?(?:(?:the\s+)?(?:web|internet)|online|on\s+google)"
+    r"(?:\s+(?:for|about)\b[\s:]*|\s*[:,]\s*|\s+(?=and\b))",
+    re.I,
+)
+LINK_WORDS = re.compile(
+    r"^(?:(?:for|about)\b[\s:]+|and\s+(?:tell\s+me|find(?:\s+out)?|see|check)\b[\s,:]*)", re.I
+)
+ENDING = re.compile(r"(?:[\s,]+(?:please|for\s+me|on\s+the\s+(?:web|internet)))+[\s.?!]*$", re.I)
+# Not enough to search for: "Can you search the web?", "Can you look it up?"
+TOO_VAGUE = re.compile(
+    r"^(?:(?:on\s+)?(?:the\s+)?(?:web|internet)|online|on\s+google|google|for\s+me|it|that|this|"
+    r"them|things?|something|anything|stuff|info(?:rmation)?)?(?:\s+(?:online|up|for\s+me))*"
+    r"[\s.?!]*$",
+    re.I,
 )
 # "Search my files for the budget" is about this computer, so it must not go to the web.
 THIS_COMPUTER = re.compile(
-    r"\b(?:my|our|files?|folders?|documents?|docs?)\b|\.(?:pdf|docx?|xlsx?|csv|txt|md)\b|\\", re.I
+    r"\b(?:my|our|files?|folders?|documents?|docs?|notes|pdfs?|spreadsheets?|"
+    r"this\s+(?:computer|pc|laptop))\b|\.(?:pdf|docx?|xlsx?|csv|txt|md)\b|\\",
+    re.I,
+)
+NOT_ONLINE = re.compile(
+    r"\b(?:don't|do\s+not|without)\b[^.?!]*\b(?:web|internet|online|tavily|search\w*)\b", re.I
+)
+# A request to search anywhere in the message, for example "Who won? Can you look it up?"
+ASKS = re.compile(
+    rf"(?:{REQUEST}|\bplease\s+)(?:{FILLER})*(?:{SEARCH}|google\b|look\s+[^.?!]+\s+up\b|"
+    r"(?:check|find|look)\b[^.?!]*\b(?:online|(?:web|internet))\b)",
+    re.I,
 )
 LOOKS_PRIVATE = re.compile(
     r"\S@\S+\.\w|"  # email address
@@ -62,19 +102,66 @@ LOOKS_PRIVATE = re.compile(
 
 
 def web_query(message: str) -> str | None:
-    """The words to search for, or None if this message isn't a web search."""
-    command = COMMAND.match(message)
-    if command is None:
+    """The words to search for, or None if this message isn't a web search.
+
+    Always a piece of the user's own message (curly apostrophes become straight).
+    """
+    message = message.replace("\u2019", "'")
+    if NOT_ONLINE.search(message):
         return None
-    rest = message[command.end() :]
-    named = ON_THE_WEB.match(rest)
-    if named:
+    if looked := LOOK_X_UP.match(message):
+        rest = looked.group(1)
+    elif command := COMMAND.match(message) or GOOGLE.match(message):
+        rest = message[command.end() :]
+    else:
+        return None
+    rest = FOR_ME.sub("", rest)
+    if named := ON_THE_WEB.match(rest):
         rest = rest[named.end() :]
     elif THIS_COMPUTER.search(rest):
         return None
-    else:
-        rest = re.sub(r"^(?:for|about)\b[\s:]+", "", rest, flags=re.I)
-    return rest.strip() or None
+    rest = LINK_WORDS.sub("", FOR_ME.sub("", LINK_WORDS.sub("", rest)))
+    rest = ENDING.sub("", rest).strip()
+    return None if TOO_VAGUE.match(rest) else rest
+
+
+HOW_TO_ASK = (
+    'To search the web, say "search for" and then your full question, for example: '
+    '"Search for who won the 2022 World Cup".'
+)
+# The model doesn't know about the switch, so it may say that searching is impossible.
+CANNOT = re.compile(
+    r"\b(?:can't|cannot|can\s+not|couldn't|unable|not\s+able|don't|do\s+not|no|not|without)\b"
+    r"[^\n]*\b(?:search(?:es|ing)?|brows(?:e|ing)|internet|the\s+web|online|look\w*\s+\w*\s*up|"
+    r"real[- ]time)\b",
+    re.I,
+)
+ABOUT_JARVIS = re.compile(r"\b(?:I|I'm|I've|my|me|JARVIS)\b")
+
+
+def unclear_request(message: str) -> bool:
+    """The user asked for a web search, but not clearly enough to know what to send."""
+    message = message.replace("\u2019", "'")
+    if web_query(message) or THIS_COMPUTER.search(message) or NOT_ONLINE.search(message):
+        return False
+    command = COMMAND.match(message)
+    return bool(ASKS.search(message) or (command and TOO_VAGUE.match(message[command.end() :])))
+
+
+def explain_search(message: str, reply: str) -> str:
+    """Replace "I can't search the web" with how to ask. Used while the switch is on."""
+    if THIS_COMPUTER.search(message):
+        return reply  # about files, not the web
+    pieces = re.split(r"((?<=[.!?])\s+|\n+)", reply.replace("\u2019", "'"))
+    sentences, gaps = pieces[::2], [*pieces[1::2], ""]
+    keep = [
+        not (CANNOT.search(s) and ABOUT_JARVIS.search(s)) or bool(THIS_COMPUTER.search(s))
+        for s in sentences
+    ]
+    if all(keep):
+        return reply
+    rest = "".join(s + g for s, g, k in zip(sentences, gaps, keep, strict=True) if k).strip()
+    return f"{rest}\n\n{HOW_TO_ASK}".strip()
 
 
 class WebSearchArgs(ToolArgs):

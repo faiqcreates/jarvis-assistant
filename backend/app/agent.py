@@ -24,9 +24,11 @@ from app.policy import ToolPolicy
 from app.session import Session
 from app.tools.base import ToolError, ToolRefused, TurnContext
 from app.web.tavily import (
+    HOW_TO_ASK,
     NO_SUMMARY,
     NOTHING_FOUND,
     WEB_TOOL,
+    explain_search,
     summary_messages,
     without_links,
 )
@@ -72,6 +74,7 @@ class Agent:
         session: Session,
         *,
         hands_free: bool = False,
+        web_on: bool = False,
     ) -> Answer:
         """Local models get tools. A cloud model gets none, but its claims are checked too."""
         outcomes: list[AppOutcome] = []
@@ -94,22 +97,26 @@ class Agent:
                 model=result.model,
                 detail="reply said an app was opened",
             )
-        result = replace(result, text=checked.text)
+        final = explain_search(text, checked.text) if web_on else checked.text
+        result = replace(result, text=final)
         # An answer can also repeat file details from an earlier answer it was shown.
         from_files = context.untrusted_seen or any(m.from_files for m in messages)
-        return Answer(result, (*steps, ChatMessage("assistant", checked.text)), from_files)
+        return Answer(result, (*steps, ChatMessage("assistant", final)), from_files)
 
     async def web_answer(
-        self, provider: ChatProvider, text: str, query: str, session: Session
+        self, provider: ChatProvider, text: str, query: str | None, session: Session
     ) -> WebAnswer:
         """Search for the user's words, then let the model summarise the results.
 
         The results are untrusted, so the model gets no tools, chat history or files here.
+        Without a query the request was unclear, so nothing is sent.
         """
+        fixed = ChatResult("", provider.name, provider.model)
+        if query is None:
+            return WebAnswer(replace(fixed, text=HOW_TO_ASK), None)
         context = TurnContext(text, provider_is_local=provider.is_local, web_on=True)
         call = ToolCall(WEB_TOOL, {"query": query})
         data, item = await self._run(call, context, session)
-        fixed = ChatResult("", provider.name, provider.model)
         if item.status != "ok":
             sent = None if item.status == "refused" else query
             return WebAnswer(replace(fixed, text=item.message), sent)

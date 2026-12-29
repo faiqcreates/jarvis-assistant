@@ -1,7 +1,6 @@
 "use strict";
 
-// The "Web search" switch. While it is on, messages that start with "search" or "look up" go to
-// Tavily. The server decides which words are sent and shows them under Tool activity.
+// The "Web search" switch. While it is on, messages that ask for a web search go to Tavily. The server decides which words are sent and shows them under Tool activity.
 
 const Web = {
   on: false,
@@ -25,7 +24,7 @@ const Web = {
     this.on = on;
     $("web-sign").hidden = !on;
     if (on) {
-      addMessage("notice", 'Web search is on. Start a message with "search" or "look up". Those words go to Tavily, which stores them, so search only for public things.');
+      addMessage("notice", 'Web search is on. Ask me to "search for" or "look up" something. Those words go to Tavily, which stores them, so search only for public things.');
     } else if (this.searching) {
       stop();
     }

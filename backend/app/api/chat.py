@@ -15,7 +15,7 @@ from app.model.router import Sensitivity
 from app.security import ApiError, SessionDep
 from app.session import MAX_MESSAGE_CHARS, Session
 from app.tools.apps import titles
-from app.web.tavily import web_query
+from app.web.tavily import unclear_request, web_query
 
 router = APIRouter(prefix="/api")
 
@@ -103,8 +103,10 @@ async def reply_to(
     if session.busy():
         raise ApiError(409, "busy", "Still waiting for the last reply. Press Stop to cancel it.")
 
-    query = web_query(text) if web and not hands_free else None
-    if query and (problem := web_problem(request)):
+    web = web and not hands_free
+    query = web_query(text) if web else None
+    searching = web and (query is not None or unclear_request(text))
+    if searching and (problem := web_problem(request)):
         state.audit.record("chat", "refused", session=session.label, error_code=problem[1])
         raise ApiError(*problem)
 
@@ -134,10 +136,12 @@ async def reply_to(
     def elapsed_ms() -> int:
         return int((time.perf_counter() - started) * 1000)
 
-    if query:
+    if searching:
         work = state.agent.web_answer(provider, text, query, session)
     else:
-        work = state.agent.answer(provider, messages, text, session, hands_free=hands_free)
+        work = state.agent.answer(
+            provider, messages, text, session, hands_free=hands_free, web_on=web
+        )
     task = asyncio.create_task(work)
     session.task = task
     try:
