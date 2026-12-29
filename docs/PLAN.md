@@ -40,6 +40,7 @@ Estimates assume 10 to 15 hours a week. Adjust after Phase 1.
 | 2. Voice | Push-to-talk, speech to text, spoken replies, stop | You can talk and interrupt it | 2 weeks |
 | 3. Files | Policy layer, allow-listed folder search, open approved apps | Tests show paths outside the list are refused | 2 weeks |
 | **v0.1 release** | README demo, tag, release notes | A clean machine can run it from the README | |
+| Web search | Tavily, off by default, sources and dates (moved ahead of email) | Only the question is sent, and web text can't start actions | |
 | 4. Email | Gmail OAuth, read and summarize, then drafts | Nothing can be sent without approval | 2 to 3 weeks |
 | 5. Clients | Local client records and timeline | Every fact links to a source | 2 weeks |
 | 6. Calendar | Events, daily briefing, quiet hours | Briefing is accurate and not noisy | 2 weeks |

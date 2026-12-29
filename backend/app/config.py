@@ -1,6 +1,6 @@
 """Settings loaded from `.env` (never from code).
 
-The Groq key is a SecretStr so it cannot be printed or logged by accident.
+The keys are SecretStr so they cannot be printed or logged by accident.
 """
 
 from pathlib import Path
@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     llm_provider: Literal["groq", "ollama"] = "groq"
     groq_api_key: SecretStr = SecretStr("")
     groq_model: str = Field("openai/gpt-oss-20b", min_length=1)
+    # Web search. Empty: the switch can't be turned on.
+    tavily_api_key: SecretStr = SecretStr("")
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = Field("qwen3:1.7b", min_length=1)
     jarvis_port: int = Field(8765, ge=1024, le=65535)

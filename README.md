@@ -10,6 +10,7 @@ A voice-first personal assistant for one user on Windows 11. It runs on your own
 - **Chat** with a local model (Ollama) or a free cloud model (Groq).
 - **Push-to-talk voice.** Speech is turned into text on your computer, and replies are read aloud with Windows voices. With the local model, voice also works without internet.
 - **"Hey Jarvis" (optional, off by default).** Ask hands-free, with the local model only. See [below](#hey-jarvis-optional).
+- **Web search (optional, off by default).** Short answers from the web, with sources and dates. See [below](#web-search-optional).
 - **The orb** beside the status words shows what JARVIS is doing: it moves with your voice, swirls while thinking and pulses while speaking. If Windows animation effects are off, it only changes colour.
 - **Read-only file search** in one folder you choose: PDF, DOCX, XLSX, CSV, TXT and Markdown.
 - **Open apps:** Notepad, Calculator and Google Chrome, only when your own message names them.
@@ -21,7 +22,8 @@ A voice-first personal assistant for one user on Windows 11. It runs on your own
 |---|---|---|
 | Chat and voice | Yes | Yes |
 | Files and apps | Yes | No, always off |
-| Your messages go to | This computer only | Groq: use made-up data only |
+| Your messages go to | This computer only, except web searches you start | Groq: use made-up data only |
+| Web search | Yes, with a free Tavily key | No |
 | Needs | About 1.4 GB for the model | Internet and a free API key |
 
 ## Setup
@@ -99,6 +101,7 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
 - Text inside files is treated as data. It can't open apps or reach other files.
 - File contents never go to Groq, and Ollama's cloud-hosted models are refused.
 - The server listens on `127.0.0.1` only, needs a new login for each run and refuses requests from other websites.
+- With web search on, only the words you search for go to Tavily. Web text is treated as data and can't open apps or read files.
 - Conversations and tool activity stay in memory and are gone when JARVIS stops. Audio is never saved. The microphone is open only while you hold Talk or while "Hey Jarvis" is on. The audit log in `data\jarvis.db` holds only times, results and token counts.
 
 More in the [security model](SECURITY.md).
@@ -124,6 +127,25 @@ Needs voice input and `LLM_PROVIDER=ollama`. Download the model files once (3.7 
 ```
 **Licence: non-commercial use only.** The three model files (3.7 MB) are from [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Don't use them for paid work. They are not part of this repository: the download command puts them in the `data` folder and checks their fingerprints.
 
+## Web search (optional)
+Needs `LLM_PROVIDER=ollama` and a free key from [Tavily](https://app.tavily.com): 1,000 searches a month, no card, 18 or older.
+
+1. Sign up and copy the key.
+2. Run `notepad .env`, add the line `TAVILY_API_KEY=` with your key after the `=`, save, and restart JARVIS. Never paste the key into a chat.
+3. Turn on the **Web search** switch. It is off at every start and page reload, and a blue "Web search on" sign stays in view while it is on.
+4. Ask for a search, for example "Search how far is the moon", "Can you search for ..." or "Please look up ...". It searches at once.
+5. For other questions, JARVIS answers and shows **Search the web for this?** with your question in a box. Change the words if you like, then click **Search the web**. Nothing is sent before you click. File and app requests don't show the box.
+
+- **Search only for public things.** Tavily stores your questions with no fixed deletion time and may use them to improve its service. See its [privacy policy](https://www.tavily.com/privacy).
+- **Only your question is sent,** never files or earlier messages. They are shown under the answer. Email addresses, long numbers and keys are refused, but JARVIS can't recognise everything private.
+- "Search **my files** for ..." stays on this computer. "Search **the web for** ..." always goes to the web.
+- The box holds only your latest message, never file text or earlier messages. It is empty if the message is long or looks private.
+- While the switch is on, spoken messages wait for you to check them and press Send. "Hey Jarvis" can't search the web.
+- **Answers can be wrong,** so check the sources. Dates are Tavily's estimate. JARVIS forgets a search answer, so ask follow-up questions in full.
+- At most 30 searches a day.
+
+`scripts/compare_web.py` compares the local model with Groq on 10 public questions. It uses 10 searches.
+
 ## If something doesn't work
 | Problem | Try |
 |---|---|
@@ -131,6 +153,7 @@ Needs voice input and `LLM_PROVIDER=ollama`. Download the model files once (3.7 
 | "The local model isn't downloaded" | `ollama pull qwen3:1.7b` |
 | "The speech model isn't downloaded" | `.venv\Scripts\python -m app.voice.download` |
 | The "Hey Jarvis" switch is grey | Read the note below it: it needs the local model, voice input and its model files |
+| The "Web search" switch is grey | Read the note below it: it needs the local model and a Tavily key |
 | Files are off, or no folder is set | Check `JARVIS_ALLOWED_FOLDER` in `.env`, then restart JARVIS |
 | "Session ended" | Use the new link in the terminal |
 | Chrome doesn't open | Install it for all users, so it is in `C:\Program Files` |

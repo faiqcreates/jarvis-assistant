@@ -72,7 +72,7 @@ function idlePhase() {
   return Wake.on ? "armed" : "ready";
 }
 
-function addMessage(role, text, extra) {
+function addMessage(role, text, extra, sources) {
   const li = document.createElement("li");
   li.className = `msg ${role}`;
   const who = document.createElement("span");
@@ -82,6 +82,7 @@ function addMessage(role, text, extra) {
   body.className = "body";
   body.textContent = text;
   li.append(who, body);
+  if (sources && sources.length) li.append(Web.sourceList(sources));
   if (extra) {
     const meta = document.createElement("span");
     meta.className = "meta";
@@ -110,7 +111,7 @@ async function loadVoice() {
   setPhase(phase);
 }
 
-const TOOL_NAMES = { search_files: "Search files", read_file: "Read file", open_app: "Open app" };
+const TOOL_NAMES = { search_files: "Search files", read_file: "Read file", open_app: "Open app", web_search: "Web search" };
 const TOOL_STATUS = { running: "Running…", ok: "Done", refused: "Refused", error: "Failed", cancelled: "Stopped" };
 let activityShown = "";
 
@@ -174,10 +175,12 @@ function send(event) {
 }
 
 // Hands-free questions are already on the server, which marks them as hands-free itself.
-async function submitText(text, spoken, handsFreeRun) {
+async function submitText(text, spoken, handsFreeRun, search = false) {
   Speaker.cancel();
   const mine = ++turn;
+  Web.removeOffer();
   addMessage("user", text);
+  Web.searching = !handsFreeRun && Web.on && (search || /search|look|google/i.test(text));
   controller = new AbortController();
   setPhase("thinking");
   const stopWatching = watchActivity();
@@ -186,12 +189,14 @@ async function submitText(text, spoken, handsFreeRun) {
   try {
     const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}` : "/api/chat", {
       method: "POST",
-      body: handsFreeRun ? {} : { message: text },
+      body: handsFreeRun ? {} : { message: text, web: Web.on, search },
       signal: controller.signal,
     });
     if (ok && data.status === "ok") {
       const u = data.usage || {};
-      addMessage("assistant", data.reply, `${data.provider} · ${data.model} · ${u.prompt_tokens}+${u.completion_tokens} tokens`);
+      const about = `${data.provider} · ${data.model} · ${u.prompt_tokens}+${u.completion_tokens} tokens`;
+      addMessage("assistant", data.reply, Web.about(data, about), data.web && data.web.sources);
+      if (typeof data.offer === "string" && Web.on) Web.offer(data.offer, spoken);
       showProblem("");
       reply = data.reply;
       after = null;
@@ -210,6 +215,7 @@ async function submitText(text, spoken, handsFreeRun) {
     }
   } finally {
     controller = null;
+    Web.searching = false;
     stopWatching();
     setPhase(after || idlePhase());
   }
@@ -312,8 +318,8 @@ async function transcribe(path, body, mine) {
 function useTranscript(text) {
   const input = $("input");
   const draft = input.value.trim();
-  // Cloud model, or a half-typed message: the user checks the text before it is sent.
-  if (voice.auto_send && !draft) {
+  // Cloud model, web search on, or a half-typed message: the user checks the text first.
+  if (voice.auto_send && !draft && !Web.on) {
     submitText(text, true);
     return;
   }
@@ -497,6 +503,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   setupTalkButton();
   setupWakeSwitch();
+  Web.setup();
   loadStatus();
   loadVoice();
   loadWake().catch(() => {});

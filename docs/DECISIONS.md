@@ -204,3 +204,32 @@ Checked once in headless Edge with the real wake word, speech and chat models, W
 **Owner's try with a real voice and microphone (reported 2026-12-29):** all 10 steps worked: off at start, the sign, a question, opening Notepad, no file reading, silence, Stop, switching off and off after a reload.
 
 **Second 2-hour mistake test (finished 2026-12-29):** 0 wrong wakes in 120 minutes (goal: no more than 1). **Passed.** Sound was heard 89% of the time. It was repeated because the first run passed exactly at the limit, and it started about 34 minutes after the "Start from silence" change was saved. Both full runs together: 1 wrong wake in 4 hours, so wrong wakes are still possible.
+
+## Web search (2026-12-29)
+
+| Topic | Decision |
+|---|---|
+| Approval | The owner accepted Tavily's data policy for public searches only. Plan and policy findings: `docs/WEB_SEARCH_PLAN.md` |
+| Switch | Off at every start and reload. The page sends its state with each message, so there is nothing to be left on in the server |
+| Who starts a search | Only the user, with a request such as "search ..." or by clicking **Search the web**. The model is never offered the tool, and the policy layer refuses any words other than those |
+| Search button | Shown under every answer while the switch is on, except for searches, file requests and app requests. This replaces adding more trigger phrases. The box is filled from the latest message only, and is empty if that is long or looks private. Enter in the box does nothing |
+| "Search my files" | Messages that mention "my", files, folders, documents, notes or a file name stay local, unless they say "search the web for" |
+| Unclear requests | "Can you search the web?" or "Who won? Can you look it up?" send nothing and get a fixed reply with the button |
+| "I can't search" | The local model's instructions said it can't browse the web, also with the switch on. When the button is shown they now say that a search is available, and not to answer from memory when the web is needed. If the model still says that it can't search, has searched or will search, code replaces that sentence. The answer is labelled "Not from the web", because the small model can still make things up |
+| Refused, nothing sent | Email addresses, numbers of 9 or more digits, keys, several lines and more than 200 characters. This catches slips, not everything private |
+| Voice | While the switch is on, every spoken message waits for Send, not only searches. "Hey Jarvis" can't search |
+| Web text | Read by the local model with no tools, chat history or files. Search answers are not kept in the chat, so follow-up questions must be complete |
+| Links and dates | Straight from Tavily: http and https only, with the site name shown. Links written by the model are removed |
+| Local model only | Refused with Groq until the owner has seen the comparison |
+| Limit | 30 a day (UTC), counted before sending, so failed and stopped searches count |
+| Saved | Time, result and count. No questions, results or key |
+
+Checked once in headless Edge with the real local model and a **fake Tavily**: off at start, sign, answer with sources and dates, planted instructions (no app opened, no link shown), nothing found, credits used up, file request kept local, private-looking text refused, Stop, switching off during a search, a spoken search waiting for Send, and reload. A full-size search took about 17 seconds to summarise on the owner's laptop.
+
+**Owner's first try (reported 2026-12-29): failed.** "Can you search for me who died in Avengers Doomsday?" was not searched, and JARVIS said it has no search functions, because only messages starting with "search" or "look up" counted. Requests in natural words are now accepted.
+
+**Owner's second try (reported 2026-12-29): failed.** "Can you tell me the description of Avengers Doomsday by some people online? ..." got the answer that JARVIS cannot access external information. The search button was added because of this.
+
+**Owner's third try, with a real key (reported 2026-12-29): all 4 tests passed.** The Avengers question with edited words and a click, "search how far is the moon" at once, "search my files for budget" with no button, and "Hey Jarvis" with no button and no web search. This is one person and 4 tests, not a measure of how correct the answers are.
+
+**Not done yet:** the comparison with Groq.

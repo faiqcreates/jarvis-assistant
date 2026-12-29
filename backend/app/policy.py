@@ -29,7 +29,9 @@ class ToolPolicy:
         return [
             tool.schema()
             for tool in self._tools.values()
-            if tool.level in ALLOWED_LEVELS and (not hands_free or tool.name in HANDS_FREE_TOOLS)
+            if tool.for_model
+            and tool.level in ALLOWED_LEVELS
+            and (not hands_free or tool.name in HANDS_FREE_TOOLS)
         ]
 
     def check(self, name: str, arguments: Any, context: TurnContext) -> tuple[Tool, ToolArgs]:
