@@ -115,7 +115,7 @@ Needs voice input and `LLM_PROVIDER=ollama`. Download the model files once (3.7 
 - **While it is on, the microphone stays open.** A red "Microphone on" sign is always in view. Turning the switch off closes the microphone at once. Turn it off for private conversations.
 - It turns itself off after 30 minutes without a question. Keep the JARVIS page open, or it stops.
 - **No files hands-free.** JARVIS can't search or read files, or see its earlier answers that used them. Hold to talk or type for that.
-- **It can wake by mistake.** In a 2-hour test it did so once, which was exactly the limit. A TV or another person could then ask a question or open one of the approved apps.
+- **It can wake by mistake.** In two 2-hour tests it did so once in total. A TV or another person could then ask a question or open one of the approved apps.
 - Questions can be up to 15 seconds long. While JARVIS thinks or speaks, use **Stop** to interrupt it.
 
 **The trial page** measures how well it hears you and how often it wakes by mistake. Only scores and counts are saved:

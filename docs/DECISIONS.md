@@ -195,7 +195,7 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | Auto-off | 30 minutes without a question that had words, by the server's clock. A TV that is taken for a question restarts it |
 | End of a question | 1.5 s quieter than the room, or 15 s at most. Back to waiting if nobody speaks for 5 s. Judged by loudness, so a loud TV can add its words to a question |
 | Sensitivity | Still 0.5. The wrong wake scored 0.93 and one real try only 0.59, so a stricter setting would lose real tries first |
-| Start from silence | The detector ignored a name said within about half a second of starting, so also right after an answer. It now starts as if it had heard silence. The trial uses the same code. Its 2-hour result is from before this change |
+| Start from silence | The detector ignored a name said within about half a second of starting, so also right after an answer. It now starts as if it had heard silence. The trial uses the same code. Its first 2-hour result is from before this change, the second from after |
 | Models | The trial's files and folder (`data/wake-trial`), so nothing is downloaded twice. Now downloaded with `python -m app.voice.wake`. No new packages |
 | Saved | On, off and refused, in the audit log. No sound or words |
 
@@ -203,4 +203,4 @@ Checked once in headless Edge with the real wake word, speech and chat models, W
 
 **Owner's try with a real voice and microphone (reported 2026-12-29):** all 10 steps worked: off at start, the sign, a question, opening Notepad, no file reading, silence, Stop, switching off and off after a reload.
 
-**Still to do by the owner before merging:** a second 2-hour mistake test, because the first passed exactly at the limit. **Not done, so not passed.**
+**Second 2-hour mistake test (finished 2026-12-29):** 0 wrong wakes in 120 minutes (goal: no more than 1). **Passed.** Sound was heard 89% of the time. It was repeated because the first run passed exactly at the limit, and it started about 34 minutes after the "Start from silence" change was saved. Both full runs together: 1 wrong wake in 4 hours, so wrong wakes are still possible.
