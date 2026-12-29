@@ -74,8 +74,7 @@ async def main() -> int:
                 await model.check()
                 say(f"{name}: {model.model}")
             for number, (query, expected) in enumerate(QUESTIONS, 1):
-                message = f"search the web for {query}"
-                context = TurnContext(message, provider_is_local=True, web_on=True)
+                context = TurnContext(query, provider_is_local=True, web_query=query)
                 found = await web.run(WebSearchArgs(query=query), context)
                 results = found.data["results"]
                 say(f"\n{number}. {query}\n   Expected: {expected}")

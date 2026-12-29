@@ -1,7 +1,8 @@
 """Web search with Tavily: https://docs.tavily.com/documentation/api-reference/endpoint/search
 
-Tavily keeps the questions it gets, so only the user's own words are sent, and only when a typed
-message asks for a web search while the switch is on. Results are untrusted.
+Tavily keeps the questions it gets, so only the user's own words are sent. That happens only while
+the switch is on, when a typed message asks for a web search or the user clicks "Search the web".
+Results are untrusted.
 """
 
 import json
@@ -15,6 +16,7 @@ import httpx
 from pydantic import Field, SecretStr
 
 from app.audit import AuditLog
+from app.claims import STATUS_QUESTION, app_request
 from app.model.base import ChatMessage
 from app.tools.base import (
     Level,
@@ -79,11 +81,12 @@ TOO_VAGUE = re.compile(
     re.I,
 )
 # "Search my files for the budget" is about this computer, so it must not go to the web.
-THIS_COMPUTER = re.compile(
-    r"\b(?:my|our|files?|folders?|documents?|docs?|notes|pdfs?|spreadsheets?|"
-    r"this\s+(?:computer|pc|laptop))\b|\.(?:pdf|docx?|xlsx?|csv|txt|md)\b|\\",
-    re.I,
+FILE_WORDS = (
+    r"\b(?:files?|folders?|documents?|docs?|notes|pdfs?|spreadsheets?|"
+    r"this\s+(?:computer|pc|laptop))\b|\.(?:pdf|docx?|xlsx?|csv|txt|md)\b|\\"
 )
+FILE_REQUEST = re.compile(FILE_WORDS, re.I)
+THIS_COMPUTER = re.compile(rf"\b(?:my|our)\b|{FILE_WORDS}", re.I)
 NOT_ONLINE = re.compile(
     r"\b(?:don't|do\s+not|without)\b[^.?!]*\b(?:web|internet|online|tavily|search\w*)\b", re.I
 )
@@ -126,14 +129,18 @@ def web_query(message: str) -> str | None:
 
 
 HOW_TO_ASK = (
-    'To search the web, say "search for" and then your full question, for example: '
-    '"Search for who won the 2022 World Cup".'
+    "I haven't searched the web. To do that, check the search words below and press "
+    '"Search the web".'
 )
-# The model doesn't know about the switch, so it may say that searching is impossible.
+# The model may still say that searching is impossible, that it has searched or that it will.
 CANNOT = re.compile(
     r"\b(?:can't|cannot|can\s+not|couldn't|unable|not\s+able|don't|do\s+not|no|not|without)\b"
     r"[^\n]*\b(?:search(?:es|ing)?|brows(?:e|ing)|internet|the\s+web|online|look\w*\s+\w*\s*up|"
-    r"real[- ]time)\b",
+    r"real[- ]time|(?:external|outside)\s+\w+|"
+    r"(?:live|current|latest|recent|up[- ]to[- ]date)\s+(?:information|data|news|events|reviews))\b"
+    r"|\bI(?:'ve|\s+have)?(?:\s+just)?\s+(?:searched|browsed|looked\s+(?:\w+\s+)?up)\b"
+    r"|\b(?:I(?:'ll|\s+will|'m\s+going\s+to|\s+am\s+going\s+to)|let\s+me(?!\s+know))\b"
+    r"[^\n]*\b(?:search|browse|look\s+(?:\w+\s+)?up)\b",
     re.I,
 )
 ABOUT_JARVIS = re.compile(r"\b(?:I|I'm|I've|my|me|JARVIS)\b")
@@ -148,14 +155,31 @@ def unclear_request(message: str) -> bool:
     return bool(ASKS.search(message) or (command and TOO_VAGUE.match(message[command.end() :])))
 
 
-def explain_search(message: str, reply: str) -> str:
-    """Replace "I can't search the web" with how to ask. Used while the switch is on."""
-    if THIS_COMPUTER.search(message):
-        return reply  # about files, not the web
+def search_offer(message: str) -> str | None:
+    """Words to put in the "Search the web for this?" box, or None for no box.
+
+    Only the message itself is used, never chat history, files or model text, and nothing is
+    sent until the user clicks. The box is empty if the message shouldn't be sent as it is.
+    """
+    message = message.replace("\u2019", "'").strip()
+    wanted = app_request(message)
+    if wanted.apps or wanted.website or STATUS_QUESTION.search(message):
+        return None
+    if FILE_REQUEST.search(message) or NOT_ONLINE.search(message):
+        return None
+    command = COMMAND.match(message) or GOOGLE.match(message)
+    if (command or LOOK_X_UP.match(message)) and THIS_COMPUTER.search(message):
+        return None  # "search my budget" looks in files
+    vague = command and TOO_VAGUE.match(message[command.end() :])
+    return "" if vague or not_sendable(message) else message
+
+
+def explain_search(reply: str) -> str:
+    """Take out "I can't search the web", false "I searched" and "I will search"."""
     pieces = re.split(r"((?<=[.!?])\s+|\n+)", reply.replace("\u2019", "'"))
     sentences, gaps = pieces[::2], [*pieces[1::2], ""]
     keep = [
-        not (CANNOT.search(s) and ABOUT_JARVIS.search(s)) or bool(THIS_COMPUTER.search(s))
+        not (CANNOT.search(s) and ABOUT_JARVIS.search(s)) or bool(FILE_REQUEST.search(s))
         for s in sentences
     ]
     if all(keep):
@@ -164,26 +188,33 @@ def explain_search(message: str, reply: str) -> str:
     return f"{rest}\n\n{HOW_TO_ASK}".strip()
 
 
+def not_sendable(query: str) -> tuple[str, str] | None:
+    """Why these words may not be sent: (code, message)."""
+    if len(query) > MAX_QUERY_CHARS or "\n" in query:
+        return (
+            "query_too_long",
+            f"Nothing was sent. Search with one line of up to {MAX_QUERY_CHARS} characters.",
+        )
+    if LOOKS_PRIVATE.search(query):
+        return (
+            "looks_private",
+            "Nothing was sent. That looks like it has an email address, a long number or a key.",
+        )
+    return None
+
+
 class WebSearchArgs(ToolArgs):
     query: str = Field(min_length=1)
 
 
 def guard(args: WebSearchArgs, context: TurnContext) -> None:
-    """Only the user's own words may be sent, and only while the switch is on."""
-    if not context.web_on:
-        raise ToolRefused("web_off", "Web search is off.")
-    if args.query != web_query(context.user_message):
+    """Only the words the user asked to search for may be sent."""
+    if context.web_query is None:
+        raise ToolRefused("not_asked", "The user didn't ask for a web search.")
+    if args.query != context.web_query:
         raise ToolRefused("not_your_words", "Only your own words can be searched.")
-    if len(args.query) > MAX_QUERY_CHARS or "\n" in args.query:
-        raise ToolRefused(
-            "query_too_long",
-            f"Nothing was sent. Search with one line of up to {MAX_QUERY_CHARS} characters.",
-        )
-    if LOOKS_PRIVATE.search(args.query):
-        raise ToolRefused(
-            "looks_private",
-            "Nothing was sent. That looks like it has an email address, a long number or a key.",
-        )
+    if problem := not_sendable(args.query):
+        raise ToolRefused(*problem)
 
 
 # ---------- What comes back ----------

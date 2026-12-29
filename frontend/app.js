@@ -175,11 +175,12 @@ function send(event) {
 }
 
 // Hands-free questions are already on the server, which marks them as hands-free itself.
-async function submitText(text, spoken, handsFreeRun) {
+async function submitText(text, spoken, handsFreeRun, search = false) {
   Speaker.cancel();
   const mine = ++turn;
+  Web.removeOffer();
   addMessage("user", text);
-  Web.searching = !handsFreeRun && Web.on && /search|look|google/i.test(text);
+  Web.searching = !handsFreeRun && Web.on && (search || /search|look|google/i.test(text));
   controller = new AbortController();
   setPhase("thinking");
   const stopWatching = watchActivity();
@@ -188,13 +189,14 @@ async function submitText(text, spoken, handsFreeRun) {
   try {
     const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}` : "/api/chat", {
       method: "POST",
-      body: handsFreeRun ? {} : { message: text, web: Web.on },
+      body: handsFreeRun ? {} : { message: text, web: Web.on, search },
       signal: controller.signal,
     });
     if (ok && data.status === "ok") {
       const u = data.usage || {};
       const about = `${data.provider} · ${data.model} · ${u.prompt_tokens}+${u.completion_tokens} tokens`;
-      addMessage("assistant", data.reply, Web.about(data.web, about), data.web && data.web.sources);
+      addMessage("assistant", data.reply, Web.about(data, about), data.web && data.web.sources);
+      if (typeof data.offer === "string" && Web.on) Web.offer(data.offer, spoken);
       showProblem("");
       reply = data.reply;
       after = null;

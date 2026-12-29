@@ -74,7 +74,7 @@ class Agent:
         session: Session,
         *,
         hands_free: bool = False,
-        web_on: bool = False,
+        search_offered: bool = False,
     ) -> Answer:
         """Local models get tools. A cloud model gets none, but its claims are checked too."""
         outcomes: list[AppOutcome] = []
@@ -97,7 +97,7 @@ class Agent:
                 model=result.model,
                 detail="reply said an app was opened",
             )
-        final = explain_search(text, checked.text) if web_on else checked.text
+        final = explain_search(checked.text) if search_offered else checked.text
         result = replace(result, text=final)
         # An answer can also repeat file details from an earlier answer it was shown.
         from_files = context.untrusted_seen or any(m.from_files for m in messages)
@@ -114,7 +114,7 @@ class Agent:
         fixed = ChatResult("", provider.name, provider.model)
         if query is None:
             return WebAnswer(replace(fixed, text=HOW_TO_ASK), None)
-        context = TurnContext(text, provider_is_local=provider.is_local, web_on=True)
+        context = TurnContext(text, provider_is_local=provider.is_local, web_query=query)
         call = ToolCall(WEB_TOOL, {"query": query})
         data, item = await self._run(call, context, session)
         if item.status != "ok":

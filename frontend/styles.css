@@ -78,6 +78,10 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 .sources a { color: var(--accent); }
 .sources span { color: var(--muted); }
 
+.web-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.web-offer label, .web-offer p { flex-basis: 100%; margin: 0; }
+.web-offer input { flex: 1 1 14rem; font: inherit; padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+
 .state { color: var(--muted); font-size: 0.85rem; margin: 0; }
 /* Always in view, so Talk and Stop can be reached in a long chat. */
 .composer { position: sticky; bottom: 0; padding: 0.5rem 0; background: var(--bg); }

@@ -133,11 +133,13 @@ Needs `LLM_PROVIDER=ollama` and a free key from [Tavily](https://app.tavily.com)
 1. Sign up and copy the key.
 2. Run `notepad .env`, add the line `TAVILY_API_KEY=` with your key after the `=`, save, and restart JARVIS. Never paste the key into a chat.
 3. Turn on the **Web search** switch. It is off at every start and page reload, and a blue "Web search on" sign stays in view while it is on.
-4. Ask for a search, for example "Search how far is the moon", "Can you search for ..." or "Please look up ...". If JARVIS isn't sure what to search for, it sends nothing and tells you how to ask.
+4. Ask for a search, for example "Search how far is the moon", "Can you search for ..." or "Please look up ...". It searches at once.
+5. For other questions, JARVIS answers and shows **Search the web for this?** with your question in a box. Change the words if you like, then click **Search the web**. Nothing is sent before you click. File and app requests don't show the box.
 
 - **Search only for public things.** Tavily stores your questions with no fixed deletion time and may use them to improve its service. See its [privacy policy](https://www.tavily.com/privacy).
 - **Only your question is sent,** never files or earlier messages. They are shown under the answer. Email addresses, long numbers and keys are refused, but JARVIS can't recognise everything private.
 - "Search **my files** for ..." stays on this computer. "Search **the web for** ..." always goes to the web.
+- The box holds only your latest message, never file text or earlier messages. It is empty if the message is long or looks private.
 - While the switch is on, spoken messages wait for you to check them and press Send. "Hey Jarvis" can't search the web.
 - **Answers can be wrong,** so check the sources. Dates are Tavily's estimate. JARVIS forgets a search answer, so ask follow-up questions in full.
 - At most 30 searches a day.

@@ -6,6 +6,7 @@ import json
 import httpx
 import pytest
 
+from app.api.chat import NO_WEB, OFFER_PROMPT, TOOLS_PROMPT
 from app.model.base import ProviderError, ToolCall
 from app.web.tavily import (
     DAILY_LIMIT,
@@ -14,6 +15,7 @@ from app.web.tavily import (
     NO_SUMMARY,
     NOTHING_FOUND,
     explain_search,
+    search_offer,
     unclear_request,
     web_query,
 )
@@ -156,22 +158,61 @@ def test_unclear_requests(message, unclear):
 
 
 @pytest.mark.parametrize(
-    ("message", "reply", "shown"),
+    ("reply", "shown"),
     [
-        ("Who won?", "I don't have search functions.", HOW_TO_ASK),
-        ("Who won?", "I\u2019m sorry, I can\u2019t browse the web.", HOW_TO_ASK),
-        ("Who won?", "Maybe Peru. I cannot search online.", f"Maybe Peru.\n\n{HOW_TO_ASK}"),
-        ("Who won?", "Peru won.", "Peru won."),
-        (
-            "Is there internet on the Moon?",
-            "No, there is no internet.",
-            "No, there is no internet.",
-        ),
-        ("Read my notes", "I couldn't search that folder.", "I couldn't search that folder."),
+        ("I cannot access external information.", HOW_TO_ASK),
+        ("I don't have search functions.", HOW_TO_ASK),
+        ("I\u2019m sorry, I can\u2019t browse the web.", HOW_TO_ASK),
+        ("I don't have access to real-time data.", HOW_TO_ASK),
+        ("I searched the web and people love it.", HOW_TO_ASK),
+        ("I will perform a web search to find reviews.", HOW_TO_ASK),
+        ("Let me search for that.", HOW_TO_ASK),
+        ("Peru won. Let me know if I can help.", "Peru won. Let me know if I can help."),
+        ("Maybe Peru. I cannot search online.", f"Maybe Peru.\n\n{HOW_TO_ASK}"),
+        ("Peru won.", "Peru won."),
+        ("No, there is no internet on the Moon.", "No, there is no internet on the Moon."),
+        ("I couldn't search that folder.", "I couldn't search that folder."),
     ],
 )
-def test_never_says_search_is_impossible(message, reply, shown):
-    assert explain_search(message, reply) == shown
+def test_never_says_search_is_impossible(reply, shown):
+    assert explain_search(reply) == shown
+
+
+OWNER = (
+    "Can you tell me the description of Avengers Doomsday by some people online? "
+    "What are they saying about the movie?"
+)
+
+
+@pytest.mark.parametrize(
+    ("message", "words"),
+    [
+        (OWNER, OWNER),
+        ("Who won the match?", "Who won the match?"),
+        ("What do people say about my favourite band?",) * 2,
+        ("Who won? Can you look it up?",) * 2,
+        # Offered, but the user has to type the words.
+        ("Can you search the web?", ""),
+        ("Is someone@example.com real?", ""),
+        ("Explain this:\nfirst line", ""),
+        ("x" * 201, ""),
+        # File requests
+        ("Summarize notes.txt", None),
+        ("Which file mentions the budget?", None),
+        ("Can you search my files for the budget?", None),
+        ("Search my budget", None),
+        # App requests
+        ("Open Notepad", None),
+        ("Can you open Chrome and tell me a joke?", None),
+        ("Open Firefox", None),
+        ("Did you open Notepad?", None),
+        ("Go to example.com", None),
+        # The user said no
+        ("Don't search the web. Who won?", None),
+    ],
+)
+def test_when_a_search_is_offered(message, words):
+    assert search_offer(message) == words
 
 
 # --- Normal use ---
@@ -252,19 +293,75 @@ async def test_unclear_request_explains_and_sends_nothing(tmp_path):
     web = Web(tmp_path)
     async with open_client(web.app) as client:
         data = (await web.ask(client, "Can you search the web?")).json()
-    assert (data["reply"], data["web"]["sent"]) == (HOW_TO_ASK, None)
+    assert (data["reply"], data["web"]["sent"], data["offer"]) == (HOW_TO_ASK, None, "")
     assert web.tavily.requests == web.provider.calls == []
 
 
-async def test_model_saying_it_cannot_search_is_corrected(tmp_path):
-    reply = "I don't have any search functions."
+async def test_nothing_is_sent_until_the_click(tmp_path):
+    reply = "I cannot access external information."
     web = Web(tmp_path, provider=FakeProvider(name="ollama", is_local=True, reply=reply))
     async with open_client(web.app) as client:
-        assert (await web.ask(client, "Who won?")).json()["reply"] == HOW_TO_ASK
+        data = (await web.ask(client, OWNER)).json()
+        assert (data["reply"], data["offer"], data["web"]) == (HOW_TO_ASK, OWNER, None)
+        assert web.tavily.requests == []
+        # The user changes the words and clicks. They don't need to look like a search command.
+        body = {"message": "Avengers Doomsday reviews", "web": True, "search": True}
+        clicked = (await client.post("/api/chat", json=body)).json()
+        assert web.tavily.queries == ["Avengers Doomsday reviews"]
+        assert (clicked["offer"], len(clicked["web"]["sources"])) == (None, 1)
         await web.ask(client, "Thanks")
-        assert reply not in str(web.provider.calls[1])  # not remembered either
-        assert (await web.ask(client, "Who won?", web=False)).json()["reply"] == reply
+    assert reply not in str(web.provider.calls[-1])  # not remembered either
+
+
+async def test_model_is_told_that_search_is_available(tmp_path):
+    web = Web(tmp_path)
+    async with open_client(web.app) as client:
+        for text, on in ((OWNER, True), (OWNER, False), ("Summarize notes.txt", True)):
+            data = (await web.ask(client, text, web=on)).json()
+            assert (data["offer"] is not None) == (on and text == OWNER)
+    assert NO_WEB in TOOLS_PROMPT and NO_WEB not in OFFER_PROMPT
+    prompts = [call[0].content for call in web.provider.calls]
+    assert prompts == [OFFER_PROMPT, TOOLS_PROMPT, TOOLS_PROMPT]
+
+
+async def test_offer_never_has_file_text_or_earlier_messages(tmp_path):
+    folder = tmp_path / "files"
+    folder.mkdir()
+    (folder / "notes.txt").write_text("SECRET-FILE-TEXT", encoding="utf-8")
+    script = [ToolCall("read_file", {"path": "notes.txt"})]
+    provider = FakeProvider(name="ollama", is_local=True, reply="SECRET-REPLY", script=script)
+    web = Web(tmp_path, provider=provider, jarvis_allowed_folder=str(folder))
+    async with open_client(web.app) as client:
+        assert (await web.ask(client, "Read notes.txt SECRET-CHAT")).json()["offer"] is None
+        # Even if the model reads a file for a question that doesn't mention one.
+        provider.script = [ToolCall("read_file", {"path": "notes.txt"})]
+        assert (await web.ask(client, "What is the total?")).json()["offer"] == "What is the total?"
+    assert "SECRET-FILE-TEXT" in str(provider.calls[-1])
     assert web.tavily.requests == []
+
+
+@pytest.mark.parametrize("words", ["who is someone@example.com", "x" * 201, "one\ntwo"])
+async def test_clicked_words_are_checked_too(tmp_path, words):
+    web = Web(tmp_path)
+    async with open_client(web.app) as client:
+        body = {"message": words, "web": True, "search": True}
+        data = (await client.post("/api/chat", json=body)).json()
+    assert data["reply"].startswith("Nothing was sent.")
+    assert web.tavily.requests == []
+
+
+async def test_click_is_refused_when_the_switch_is_off_or_with_groq(tmp_path):
+    web = Web(tmp_path)
+    cloud = Web(tmp_path, provider=FakeProvider())
+    body = {"message": "the moon", "search": True}
+    async with open_client(web.app) as client:
+        r = await client.post("/api/chat", json=body)
+    assert (r.status_code, r.json()["code"]) == (409, "web_off")
+    async with open_client(cloud.app) as client:
+        r = await client.post("/api/chat", json={**body, "web": True})
+        assert (r.status_code, r.json()["code"]) == (403, "local_only")
+        assert (await cloud.ask(client, OWNER)).json()["offer"] is None
+    assert web.tavily.requests == cloud.tavily.requests == []
 
 
 async def test_nothing_found_never_asks_the_model(tmp_path):
@@ -314,18 +411,19 @@ async def test_the_model_cannot_search(tmp_path):
         await web.ask(client, "Hello", web=True)
         items = (await client.get("/api/activity")).json()["items"]
     assert web.tavily.requests == []
-    assert (items[0]["status"], items[0]["code"]) == ("refused", "web_off")
+    assert (items[0]["status"], items[0]["code"]) == ("refused", "not_asked")
     assert "web_search" not in provider.offered[0]
 
 
-async def test_never_after_hey_jarvis(tmp_path):
+@pytest.mark.parametrize("text", ["search how far is the moon", "Who won the match?"])
+async def test_never_after_hey_jarvis(tmp_path, text):
     tavily = Tavily()
     client = httpx.AsyncClient(transport=httpx.MockTransport(tavily))
-    stt = FakeTranscriber(text="search how far is the moon")
+    stt = FakeTranscriber(text=text)
     room = Room(tmp_path, stt=stt, web_client=client, tavily_api_key=KEY)
     async with open_client(room.app) as page:
         answer = await room.ask(page, await room.on(page))
-    assert (answer.json()["status"], answer.json()["web"]) == ("ok", None)
+    assert [answer.json()[k] for k in ("status", "web", "offer")] == ["ok", None, None]
     assert tavily.requests == []
 
 

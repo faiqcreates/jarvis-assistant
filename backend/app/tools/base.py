@@ -44,8 +44,8 @@ class TurnContext:
     provider_is_local: bool
     # Asked with "Hey Jarvis", so it may be a TV or another person speaking.
     hands_free: bool = False
-    # The "Web search" switch was on when the user sent this message.
-    web_on: bool = False
+    # The words the user asked to search the web for. None: not a web search.
+    web_query: str | None = None
     # Set once file names or contents have reached the model in this turn.
     untrusted_seen: bool = False
     # Characters of file text that may still go to the model in this turn.
