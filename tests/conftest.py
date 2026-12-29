@@ -15,6 +15,7 @@ from app.config import Settings
 from app.main import create_app
 from app.model.base import ChatMessage, ChatResult, ProviderError, ToolCall, Usage
 from app.voice.base import VoiceError
+from app.voice.wake import HandsFree
 
 TOKEN = secrets.token_urlsafe(32)
 FAKE_KEY = "gsk_FAKE_test_key_not_real_0123456789abcdef"
@@ -145,6 +146,22 @@ class FakeTranscriber:
         return self.text
 
 
+class FakeDetector:
+    """The score is taken from a list, then 0. Records the sound it was given."""
+
+    def __init__(self, scores: list[float] | None = None) -> None:
+        self.scores = scores or []
+        self.heard: list[bytes] = []
+        self.resets = 0
+
+    def reset(self) -> None:
+        self.resets += 1
+
+    def score(self, pcm: bytes) -> float:
+        self.heard.append(pcm)
+        return self.scores.pop(0) if self.scores else 0.0
+
+
 def no_launch(exe: str) -> None:
     raise AssertionError(f"a test tried to start {exe}")
 
@@ -154,6 +171,7 @@ def build_app(
     provider: FakeProvider,
     transcriber: FakeTranscriber | None = None,
     launcher: Callable[[str], None] | None = None,
+    hands_free: HandsFree | None = None,
     **settings: object,
 ) -> tuple[FastAPI, AuditLog]:
     audit = AuditLog(tmp_path / "jarvis.db")
@@ -164,6 +182,7 @@ def build_app(
         audit=audit,
         transcriber=transcriber or FakeTranscriber(),
         launcher=launcher or no_launch,
+        hands_free=hands_free,
     )
     return app, audit
 

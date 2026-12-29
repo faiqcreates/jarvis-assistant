@@ -34,7 +34,11 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 
+/* Always in view, so the microphone sign can't scroll away. */
 .top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -46,6 +50,7 @@ body { margin: 0; }
 .badge { font-size: 0.85rem; padding: 0.25rem 0.6rem; border-radius: 999px; border: 1px solid var(--line); }
 .badge.cloud { color: var(--cloud); background: var(--cloud-bg); border-color: transparent; }
 .badge.local { color: var(--local); background: var(--local-bg); border-color: transparent; }
+.mic-sign { color: #fff; background: #b3261e; border-color: transparent; font-weight: 600; }
 .tabs { margin-left: auto; display: flex; gap: 0.25rem; }
 .tab { background: none; color: var(--muted); border: 1px solid transparent; }
 .tab.active { color: var(--text); border-color: var(--line); background: var(--bg); }
@@ -104,6 +109,7 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 }
 .orb[data-phase="listening"], .orb[data-phase="transcribing"],
 .orb[data-phase="thinking"], .orb[data-phase="speaking"] { --orb: var(--accent); opacity: 1; }
+.orb[data-phase="armed"] { --orb: var(--accent); opacity: 0.6; animation: orb-glow 4s ease-in-out infinite; }
 .orb[data-phase="waiting"] { --orb: var(--cloud); opacity: 1; }
 .orb[data-phase="error"] { --orb: var(--danger); opacity: 1; }
 .orb[data-phase="listening"] { transform: scale(calc(0.8 + 0.4 * var(--level))); }
@@ -113,6 +119,7 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 }
 .orb[data-phase="speaking"] { animation: orb-pulse 1.6s ease-in-out infinite; }
 @keyframes orb-swirl { to { transform: rotate(1turn); } }
+@keyframes orb-glow { 50% { opacity: 1; } }
 @keyframes orb-pulse { 50% { transform: scale(1.12); opacity: 0.75; } }
 /* Animations turned off in Windows: only the colour changes. */
 @media (prefers-reduced-motion: reduce) {
@@ -124,6 +131,7 @@ main { max-width: 900px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 .talk[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .talk[aria-pressed="true"] { background: var(--danger); border-color: var(--danger); }
 .switch { margin-left: auto; color: var(--muted); font-size: 0.85rem; }
+.switch + .switch { margin-left: 0.5rem; }
 
 button {
   font: inherit;
@@ -167,8 +175,8 @@ h2 small { color: var(--muted); font-weight: normal; }
     display: grid; grid-template-columns: minmax(0, 1fr) 19rem; column-gap: 1.25rem; align-items: start;
   }
   #view-chat .messages, #view-chat .composer { grid-column: 1; }
-  #view-chat .activity { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
-  .activity-items { max-height: calc(100vh - 12rem); }
+  #view-chat .activity { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 4.5rem; }
+  .activity-items { max-height: calc(100vh - 15rem); }
 }
 
 .visually-hidden {

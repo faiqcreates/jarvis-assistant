@@ -182,3 +182,25 @@ Real server, `qwen3:1.7b`, synthetic files. Answers took about 1 to 8 s.
 | Owner's voice, close (2026-12-27) | 9 of 10 heard (goal: at least 9). Passed |
 | Owner's voice, 2 metres (2026-12-27) | 10 of 10 heard. Together with close: 19 of 20 (goal: at least 18). Passed. An earlier run was stopped before the end, with 2 heard, and doesn't count |
 | Wakes by mistake, 2 hours (finished 2026-12-29) | 1 wrong wake in 120 minutes (goal: no more than 1). **Passed, exactly at the limit.** It came at minute 39.9 with a score of 0.93, well above the 0.5 needed, so it was not a near miss. Sound was heard 86% of the time. One run only. An earlier check was stopped after 9.5 minutes, with 0 wrong wakes, and doesn't count |
+
+## v0.2: "Hey Jarvis" in JARVIS (2026-12-29)
+
+| Topic | Decision |
+|---|---|
+| Switch | Off at every start and reload. A red "Microphone on" sign stays in view, also in the tab title. Off closes the microphone first, then tells the server |
+| Who marks a request as hands-free | The server. It keeps the question from sound to text to answer, so the page can't supply other text or remove the mark |
+| Files | Tools are refused hands-free unless listed in `HANDS_FREE_TOOLS` in `app/policy.py`. Only `open_app` is listed, so new tools are refused by default |
+| Earlier answers | Turns that used files, and later answers that could repeat them, are left out of hands-free requests. After a file is read, this hides every later typed or Talk answer until New chat |
+| Local only | Refused with Groq when turning on, and again by the model router |
+| Auto-off | 30 minutes without a question that had words, by the server's clock. A TV that is taken for a question restarts it |
+| End of a question | 1.5 s quieter than the room, or 15 s at most. Back to waiting if nobody speaks for 5 s. Judged by loudness, so a loud TV can add its words to a question |
+| Sensitivity | Still 0.5. The wrong wake scored 0.93 and one real try only 0.59, so a stricter setting would lose real tries first |
+| Start from silence | The detector ignored a name said within about half a second of starting, so also right after an answer. It now starts as if it had heard silence. The trial uses the same code. Its first 2-hour result is from before this change, the second from after |
+| Models | The trial's files and folder (`data/wake-trial`), so nothing is downloaded twice. Now downloaded with `python -m app.voice.wake`. No new packages |
+| Saved | On, off and refused, in the audit log. No sound or words |
+
+Checked once in headless Edge with the real wake word, speech and chat models, Windows voices played into a replaced microphone, and a made-up file: question and spoken answer, file request (nothing revealed), no question, Stop, off in the middle of a question, typing while on, auto-off (clock moved forward), reload, blocked microphone and a lost server.
+
+**Owner's try with a real voice and microphone (reported 2026-12-29):** all 10 steps worked: off at start, the sign, a question, opening Notepad, no file reading, silence, Stop, switching off and off after a reload.
+
+**Second 2-hour mistake test (finished 2026-12-29):** 0 wrong wakes in 120 minutes (goal: no more than 1). **Passed.** Sound was heard 89% of the time. It was repeated because the first run passed exactly at the limit, and it started about 34 minutes after the "Start from silence" change was saved. Both full runs together: 1 wrong wake in 4 hours, so wrong wakes are still possible.

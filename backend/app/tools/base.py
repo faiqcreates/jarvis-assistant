@@ -42,6 +42,8 @@ class TurnContext:
 
     user_message: str
     provider_is_local: bool
+    # Asked with "Hey Jarvis", so it may be a TV or another person speaking.
+    hands_free: bool = False
     # Set once file names or contents have reached the model in this turn.
     untrusted_seen: bool = False
     # Characters of file text that may still go to the model in this turn.

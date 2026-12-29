@@ -15,6 +15,7 @@ from app.api import activity as activity_api
 from app.api import audit as audit_api
 from app.api import chat as chat_api
 from app.api import voice as voice_api
+from app.api import wake as wake_api
 from app.audit import AuditLog
 from app.config import PROJECT_ROOT, Settings
 from app.model.base import ChatProvider
@@ -36,6 +37,7 @@ from app.tools import apps
 from app.tools.files import FileTools
 from app.tools.paths import AllowedFolder
 from app.voice.base import Transcriber
+from app.voice.wake import HandsFree, model_folder
 from app.voice.whisper import WhisperTranscriber
 
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
@@ -55,6 +57,7 @@ def create_app(
     audit: AuditLog | None = None,
     transcriber: Transcriber | None = None,
     launcher: Callable[[str], None] = apps.launch,
+    hands_free: HandsFree | None = None,
 ) -> FastAPI:
     owned_client: httpx.AsyncClient | None = None
     if provider is None:
@@ -88,6 +91,8 @@ def create_app(
     app.state.agent = Agent(policy, audit_log)
     app.state.folder = folder
     app.state.transcriber = transcriber
+    # Off until the user turns it on. The wake word model loads then.
+    app.state.hands_free = hands_free or HandsFree(model_folder(settings.jarvis_data_dir))
     app.state.sessions = SessionStore()
     app.state.policy = AccessPolicy(token, settings.jarvis_port)
     app.state.last_rate_limit = {}
@@ -108,6 +113,7 @@ def create_app(
     app.include_router(audit_api.router)
     app.include_router(activity_api.router)
     app.include_router(voice_api.router)
+    app.include_router(wake_api.router)
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
     @app.get("/", include_in_schema=False)

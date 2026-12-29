@@ -20,6 +20,8 @@ class ChatMessage:
     content: str
     tool_calls: tuple[ToolCall, ...] = ()  # assistant messages that ask for tools
     tool_name: str | None = None  # tool messages: which tool answered
+    # May contain file details. Kept out of hands-free requests.
+    from_files: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)

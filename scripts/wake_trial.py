@@ -1,4 +1,5 @@
-"""Trial of the "Hey Jarvis" wake word. Separate from JARVIS, which does not use it.
+"""Trial of the "Hey Jarvis" wake word. A separate page that uses the same
+name detection as JARVIS.
 
   .venv\\Scripts\\python scripts\\wake_trial.py download   get the three model files (3.7 MB)
   .venv\\Scripts\\python scripts\\wake_trial.py            open the test page
@@ -13,7 +14,6 @@ memory. Only results (times, scores, counts) are saved, in data/wake-trial/resul
 
 import argparse
 import asyncio
-import hashlib
 import json
 import secrets
 import statistics
@@ -24,9 +24,8 @@ import webbrowser
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal
 
-import httpx
 import uvicorn
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -35,34 +34,24 @@ from pydantic import BaseModel
 
 from app.config import PROJECT_ROOT, Settings
 from app.security import AccessPolicy, ApiError, error_response, install_security
+from app.voice.wake import (
+    MAX_STEPS,
+    STEP,
+    STEP_BYTES,
+    STEPS_PER_SECOND,
+    Detector,
+    WakeModel,
+    Wakes,
+    check_files,
+    download_command,
+    loudness,
+    model_folder,
+)
 
 HOST = "127.0.0.1"  # fixed: never listen on other network interfaces
 PORT = 8766  # JARVIS uses 8765
 COOKIE = "jarvis_trial"  # its own name, so a running JARVIS stays logged in
 SCRIPTS = Path(__file__).parent
-
-BASE_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
-# name: (size in bytes, SHA-256). The fingerprints match the ones in the project's Git history.
-FILES = {
-    "melspectrogram.onnx": (
-        1_087_958,
-        "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
-    ),
-    "embedding_model.onnx": (
-        1_326_578,
-        "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
-    ),
-    "hey_jarvis_v0.1.onnx": (
-        1_271_370,
-        "94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb",
-    ),
-}
-
-STEP = 1280  # samples the models take at a time: 80 ms at 16 kHz
-STEP_BYTES = STEP * 2
-STEPS_PER_SECOND = 12.5
-MAX_STEPS = 25  # most sound accepted in one request: 2 seconds
-THRESHOLD = 0.5  # openWakeWord's standard setting. Fixed, so it can't be tuned to get a pass.
 
 # Goals agreed before the trial.
 TRIES = 10  # in each of the two voice tests
@@ -77,116 +66,8 @@ SOUND_RMS = 100  # of 32768
 TestName = Literal["close", "far", "mistakes"]
 
 
-# --- Model files ---------------------------------------------------------------------------
-
-
-def problem_with(path: Path) -> str | None:
-    size, digest = FILES[path.name]
-    if not path.is_file():
-        return "missing"
-    if path.stat().st_size != size or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-        return "damaged or changed"
-    return None
-
-
-def check_files(folder: Path) -> list[str]:
-    found = {name: problem_with(folder / name) for name in FILES}
-    return [f"{name}: {problem}" for name, problem in found.items() if problem]
-
-
-def download(folder: Path, client: httpx.Client) -> None:
-    """Fetch what is missing. A file gets its real name only after its fingerprint is checked."""
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, (size, _) in FILES.items():
-        target = folder / name
-        if problem_with(target) is None:
-            print(f"{name}: already here, fingerprint correct")
-            continue
-        data = bytearray()
-        with client.stream("GET", BASE_URL + name) as response:
-            response.raise_for_status()
-            for block in response.iter_bytes():
-                data += block
-                if len(data) > size:
-                    raise ValueError(f"{name} is larger than expected")
-        if hashlib.sha256(data).hexdigest() != FILES[name][1]:
-            raise ValueError(f"{name} doesn't match its fingerprint")
-        part = target.with_suffix(".part")
-        part.write_bytes(data)
-        part.replace(target)
-        print(f"{name}: downloaded, fingerprint correct")
-
-
-# --- Listening -----------------------------------------------------------------------------
-
-
-class Detector(Protocol):
-    def reset(self) -> None: ...
-
-    def score(self, pcm: bytes) -> float:
-        """How sure the model is, from 0 to 1, that "Hey Jarvis" was just said."""
-
-
-class WakeModel:
-    """The three openWakeWord models in a row: sound, speech patterns, "Hey Jarvis".
-
-    Follows openWakeWord's own streaming steps, without its extra packages. Keeps about
-    2 seconds of sound, as numbers in memory, and constantly overwrites them.
-    """
-
-    def __init__(self, folder: Path) -> None:
-        import numpy as np
-        import onnxruntime as ort
-
-        self.np = np
-        options = ort.SessionOptions()
-        options.inter_op_num_threads = options.intra_op_num_threads = 1
-        self._sound, self._patterns, self._phrase = (
-            ort.InferenceSession(str(folder / name), options, providers=["CPUExecutionProvider"])
-            for name in FILES
-        )
-        self.reset()
-
-    def reset(self) -> None:
-        np = self.np
-        self._tail = np.zeros(480, np.float32)  # 30 ms of overlap between steps
-        self._mel = np.zeros((0, 32), np.float32)
-        self._features = np.zeros((0, 96), np.float32)
-
-    def score(self, pcm: bytes) -> float:
-        np = self.np
-        samples = np.frombuffer(pcm, "<i2").astype(np.float32)
-        window = np.concatenate([self._tail, samples])
-        self._tail = window[-480:]
-        mel = self._sound.run(None, {"input": window[None]})[0].reshape(-1, 32) / 10 + 2
-        self._mel = np.concatenate([self._mel, mel])[-76:]
-        if len(self._mel) < 76:
-            return 0.0
-        found = self._patterns.run(None, {"input_1": self._mel[None, :, :, None]})[0]
-        self._features = np.concatenate([self._features, found.reshape(1, 96)])[-16:]
-        if len(self._features) < 16:
-            return 0.0  # the first 2 seconds
-        return float(self._phrase.run(None, {"x.1": self._features[None]})[0].item())
-
-
-class Wakes:
-    """Counts one wake per phrase: it must be quiet for a second before the next one counts."""
-
-    def __init__(self) -> None:
-        self._below = int(STEPS_PER_SECOND)
-
-    def feed(self, score: float) -> bool:
-        if score < THRESHOLD:
-            self._below += 1
-            return False
-        woke = self._below >= int(STEPS_PER_SECOND)
-        self._below = 0
-        return woke
-
-
 def is_sound(pcm: bytes) -> bool:
-    samples = memoryview(pcm).cast("h")
-    return sum(s * s for s in samples) > SOUND_RMS**2 * len(samples)
+    return loudness(pcm) > SOUND_RMS
 
 
 # --- The tests. Time is counted in sound received, so sleep or a frozen page adds nothing. ---
@@ -518,17 +399,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="?", default="run", choices=["run", "download", "speed"])
     command = parser.parse_args(argv).command
     settings = Settings()
-    folder = settings.jarvis_data_dir / "wake-trial"
+    folder = model_folder(settings.jarvis_data_dir)
 
     if command == "download":
-        print("Models: openWakeWord by David Scripka, CC BY-NC-SA 4.0, non-commercial use only.")
-        try:
-            with httpx.Client(follow_redirects=True, timeout=60) as client:
-                download(folder, client)
-        except (httpx.HTTPError, OSError, ValueError) as err:
-            print(f"Download failed: {err}", file=sys.stderr)
-            return 1
-        return 0
+        return download_command(folder)
 
     if problems := check_files(folder):
         print("The model files aren't ready:", *problems, sep="\n  ", file=sys.stderr)

@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.security import ApiError, SessionDep
-from app.session import MAX_MESSAGE_CHARS
+from app.session import MAX_MESSAGE_CHARS, Session
 from app.voice.base import BYTES_PER_SECOND, MAX_SECONDS, MIN_SECONDS, VoiceError
 
 router = APIRouter(prefix="/api/voice")
@@ -52,9 +52,12 @@ async def status(request: Request, session: SessionDep) -> dict[str, Any]:
 
 @router.post("/transcribe")
 async def transcribe(request: Request, session: SessionDep) -> dict[str, Any]:
+    return await transcribe_audio(request, session, await read_audio(request))
+
+
+async def transcribe_audio(request: Request, session: Session, audio: bytes) -> dict[str, Any]:
     state = request.app.state
-    audio = await read_audio(request)
-    if session.busy():  # checked after reading, with no await before the task is registered
+    if session.busy():  # checked with no await before the task is registered
         raise ApiError(409, "busy", "Still working on the last request. Press Stop to cancel it.")
 
     started = time.perf_counter()
