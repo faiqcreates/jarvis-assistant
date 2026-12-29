@@ -230,4 +230,6 @@ Checked once in headless Edge with the real local model and a **fake Tavily**: o
 
 **Owner's second try (reported 2026-12-29): failed.** "Can you tell me the description of Avengers Doomsday by some people online? ..." got the answer that JARVIS cannot access external information. The search button was added because of this.
 
-**Not done yet:** a third try by the owner, and the comparison with Groq.
+**Owner's third try, with a real key (reported 2026-12-29): all 4 tests passed.** The Avengers question with edited words and a click, "search how far is the moon" at once, "search my files for budget" with no button, and "Hey Jarvis" with no button and no web search. This is one person and 4 tests, not a measure of how correct the answers are.
+
+**Not done yet:** the comparison with Groq.

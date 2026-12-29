@@ -4,7 +4,7 @@
 - [x] PR #9 ("Hey Jarvis") is tested, passed its second 2-hour mistake test and is merged by the owner
 - [x] The owner has accepted Tavily's data policy, **for public searches only**
 - [x] The owner has approved this plan
-- [ ] The owner has tried it with a real key
+- [x] The owner has tried it with a real key: two tries failed and were fixed, then all 4 tests passed
 - [ ] The local model and Groq are compared (`scripts/compare_web.py`)
 
 The owner has confirmed being over 18, which Tavily requires. This moves web search ahead of email.
