@@ -254,6 +254,6 @@ Only the main fact of each answer was checked. The questions were easy and the t
 | Shown and logged | Each answer says that the words and results went to Groq. The log notes "web, groq", without the words |
 | `LLM_PROVIDER` | Stays `ollama`. With `groq`, web search is still refused |
 
-Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq was used only in the comparison.
+Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq was used in the comparison and in the owner's try below.
 
-**Not done yet:** the owner's try with the real Groq.
+**Owner's try with the real Groq (reported 2026-12-29): all 4 tests passed.** Both switches off at start and both signs shown, a quick search answer that said it was sent to Groq, a file request answered by the local model, and both signs gone after turning Web search off. This is one person and 4 tests, not a measure of how correct the answers are. Reaching Groq's real free limit was not tested.
