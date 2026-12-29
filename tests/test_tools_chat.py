@@ -272,7 +272,10 @@ async def test_audit_log_has_no_names_words_or_contents(tmp_path, folder) -> Non
         "tool=read_file level=read",
         "tool=unknown level=none",
     ]
-    dump = json.dumps(run.audit.recent())
+    # Random codes and timings can contain "500" by chance.
+    by_chance = ("id", "ts", "session", "latency_ms")
+    rows = [{k: v for k, v in e.items() if k not in by_chance} for e in run.audit.recent()]
+    dump = json.dumps(rows)
     for private in ("budget", "notes.txt", "500", "private_name", str(folder.name)):
         assert private not in dump
 
