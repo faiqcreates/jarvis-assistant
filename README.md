@@ -189,8 +189,9 @@ The local model needs about 18 seconds to write a search answer; Groq needs unde
 **To remove JARVIS,** stop it and delete the `jarvis-assistant` folder, which holds its settings and keys, log, speech model and "Hey Jarvis" models. If you made keys, delete them on the Groq and Tavily websites. `ollama rm qwen3:1.7b` removes the chat model.
 
 ## Licences
-- **This code has no licence yet,** so others may look at it but have no right to reuse it.
-- **The "Hey Jarvis" model files** are for non-commercial use only: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), from [openWakeWord](https://github.com/dscripka/openWakeWord). They are not in this repository. Without them, everything else still works.
+- **This code: [MIT](LICENSE).** You may use, change and share it if you keep the copyright and licence text. It comes with no guarantee.
+- **The "Hey Jarvis" model files** are for non-commercial use only: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), from [openWakeWord](https://github.com/dscripka/openWakeWord). They are not in this repository, and the MIT licence doesn't cover them. Without them, everything else still works.
+- **Credit:** the listening steps in `backend/app/voice/wake.py` follow [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka, whose code is under the Apache 2.0 licence.
 
 ## Development
 Built with Python 3.12, FastAPI, SQLite, faster-whisper and plain HTML, CSS and JavaScript.

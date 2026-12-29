@@ -272,3 +272,10 @@ Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq w
 | README steps | Followed in a fresh copy: install, settings, start, a chat, a refused app and the "Hey Jarvis" model download worked, and the optional features explained what they need. Python, Git, Ollama, the chat model and the speech model were not downloaded again |
 | Screenshot | `docs/images/v0.2.png`, made with a fake Tavily and a fake Groq, and said so in the README |
 | Still needed | The owner's approval to merge, tag and publish |
+
+## Going public (started 2026-12-30)
+
+| Topic | Decision |
+|---|---|
+| Licence | MIT for this code, in the name Muhammad Faiq, chosen by the owner. It allows commercial use. The "Hey Jarvis" models are separate and stay non-commercial |
+| Credit | openWakeWord is named in the README, because the listening steps follow its code (Apache 2.0) |
