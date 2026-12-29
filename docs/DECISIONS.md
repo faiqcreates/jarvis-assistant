@@ -257,3 +257,18 @@ Only the main fact of each answer was checked. The questions were easy and the t
 Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq was used in the comparison and in the owner's try below.
 
 **Owner's try with the real Groq (reported 2026-12-29): all 4 tests passed.** Both switches off at start and both signs shown, a quick search answer that said it was sent to Groq, a file request answered by the local model, and both signs gone after turning Web search off. This is one person and 4 tests, not a measure of how correct the answers are. Reaching Groq's real free limit was not tested.
+
+## Release v0.2.0 preparation (2026-12-30)
+
+| Topic | Result |
+|---|---|
+| Contents | The orb, "Hey Jarvis", web search with Tavily, and Groq as an optional writer of search answers. All but the orb are off at every start |
+| Owner's tests | All features were tried by the owner, and the results are recorded above. One person, one laptop |
+| Secret scan | No secrets found in all commits on all branches, commit messages, pull requests, comments, the v0.1.0 release and 33 GitHub Actions logs. The real keys in `.env` were compared with all of these and with the local log and result files: no match. One-off pattern and randomness check, not a dedicated scanner. The only matches are fake keys and test words in `tests/` |
+| Files that must stay private | `.env`, databases, logs, audio, wake word models and token files were never committed |
+| Personal data | Five older merge commits still carry a personal email address as author. Newer ones use the GitHub no-reply address. **Decide before making the repo public** |
+| Licence of this code | Still none, so others have no right to reuse it. The owner decides |
+| Licence of the "Hey Jarvis" models | CC BY-NC-SA 4.0, non-commercial use only. Not in this repository. Stated in the README |
+| README steps | Followed in a fresh copy: install, settings, start, a chat, a refused app and the "Hey Jarvis" model download worked, and the optional features explained what they need. Python, Git, Ollama, the chat model and the speech model were not downloaded again |
+| Screenshot | `docs/images/v0.2.png`, made with a fake Tavily and a fake Groq, and said so in the README |
+| Still needed | The owner's approval to merge, tag and publish |

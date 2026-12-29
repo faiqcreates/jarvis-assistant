@@ -1,27 +1,34 @@
 # JARVIS: Personal AI Assistant
 
-A voice-first personal assistant for one user on Windows 11. It runs on your own computer: talk or type, hear the answer, search one folder of files, and open a few approved apps.
+A voice-first personal assistant for one user on Windows 11. It runs on your own computer: talk or type, hear the answer, search one folder of files, and open a few approved apps. If you turn them on, it also listens for "Hey Jarvis" and searches the web.
 
-![JARVIS opens Notepad, then refuses Firefox because it is not an allowed app](docs/images/refused.png)
+![JARVIS with "Hey Jarvis", web search and Groq answers turned on, a sign for each, and the orb](docs/images/v0.2.png)
+*All optional features turned on. The search results and the answer are made up for this picture.*
 
-**Version 0.1.0.** This is a student project and an early release. Use made-up data while you try it.
+**Version 0.2.0.** This is a student project and an early release. Use made-up data while you try it.
+
+**New in 0.2.0:** the orb, "Hey Jarvis", web search, and Groq as a faster writer of web answers. Except for the orb, these are **off at every start and page reload**, and a sign shows while each one is on.
 
 ## Features
 - **Chat** with a local model (Ollama) or a free cloud model (Groq).
 - **Push-to-talk voice.** Speech is turned into text on your computer, and replies are read aloud with Windows voices. With the local model, voice also works without internet.
 - **"Hey Jarvis" (optional, off by default).** Ask hands-free, with the local model only. See [below](#hey-jarvis-optional).
 - **Web search (optional, off by default).** Short answers from the web, with sources and dates. See [below](#web-search-optional).
+- **Groq for search answers (optional, off by default).** Faster web answers, written in the cloud. See [below](#faster-answers-with-groq-optional).
 - **The orb** beside the status words shows what JARVIS is doing: it moves with your voice, swirls while thinking and pulses while speaking. If Windows animation effects are off, it only changes colour.
 - **Read-only file search** in one folder you choose: PDF, DOCX, XLSX, CSV, TXT and Markdown.
-- **Open apps:** Notepad, Calculator and Google Chrome, only when your own message names them.
+- **Open apps:** Notepad, Calculator and Google Chrome, only when your own message names them. Other apps are refused ([screenshot](docs/images/refused.png), from v0.1.0).
 - **Stop** (button or Esc) ends a reply, a recording or speech.
 - **Tool activity panel** shows each file search, file read and app request, including what was refused.
 - **Audit log and usage** without message text or file names.
+
+JARVIS uses one main model, set in `.env`:
 
 | | Ollama (local) | Groq (cloud) |
 |---|---|---|
 | Chat and voice | Yes | Yes |
 | Files and apps | Yes | No, always off |
+| "Hey Jarvis" | Yes | No |
 | Your messages go to | This computer only, except web searches you start | Groq: use made-up data only |
 | Web search | Yes, with a free Tavily key. Groq can write the answers if you turn that on | No |
 | Needs | About 1.4 GB for the model | Internet and a free API key |
@@ -63,6 +70,8 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
    ```
    Your browser opens JARVIS. The link in the terminal is your login for this run, so don't share it. Press Ctrl+C in the terminal to stop.
 
+**Optional features:** ["Hey Jarvis"](#hey-jarvis-optional) needs one more download, and [web search](#web-search-optional) needs a free key.
+
 **Without voice:** use `pip install -e .` in step 3 and skip the speech download.
 
 **With Groq instead:** keep `LLM_PROVIDER=groq` and put a free key from https://console.groq.com/keys in `GROQ_API_KEY`. No billing details are needed. Never paste the key into a chat or commit `.env`.
@@ -94,12 +103,21 @@ You need Windows 11 and about 7 GB of free disk space (Ollama itself takes almos
 - In the owner's test, 10 out of 10 spoken sentences were right, and spoken replies and use without Wi-Fi worked. That is one person and a small test, not an accuracy measurement.
 - If it is too slow, set `STT_MODEL=base.en` in `.env` and repeat the speech download.
 
+**"Hey Jarvis"**
+- It can wake by mistake or miss you, and it works only while the JARVIS page is open. For non-commercial use only.
+
+**Web search**
+- Answers can be wrong or out of date, and requests in unusual words may not be recognised. At most 30 searches a day.
+- With web search on, the local model may say "A web search can find this" even for easy questions.
+
+More limits are in the sections below. Most features were tried by one person on one laptop.
+
 **Not included yet:** email, calendar, client records and an installer. See the [execution plan](docs/PLAN.md).
 
 ## Privacy and security
 - The model can't run commands. It can only ask for typed tools, and fixed rules in code decide what is allowed.
 - Text inside files is treated as data. It can't open apps or reach other files.
-- File contents never go to Groq, and Ollama's cloud-hosted models are refused.
+- File contents never go to Groq or Tavily, and Ollama's cloud-hosted models are refused.
 - The server listens on `127.0.0.1` only, needs a new login for each run and refuses requests from other websites.
 - With web search on, only the words you search for go to Tavily. If you also turn on Groq for search answers, those words and the web results go to Groq. Web text is treated as data and can't open apps or read files.
 - Conversations and tool activity stay in memory and are gone when JARVIS stops. Audio is never saved. The microphone is open only while you hold Talk or while "Hey Jarvis" is on. The audit log in `data\jarvis.db` holds only times, results and token counts.
@@ -118,6 +136,7 @@ Needs voice input and `LLM_PROVIDER=ollama`. Download the model files once (3.7 
 - **While it is on, the microphone stays open.** A red "Microphone on" sign is always in view. Turning the switch off closes the microphone at once. Turn it off for private conversations.
 - It turns itself off after 30 minutes without a question. Keep the JARVIS page open, or it stops.
 - **No files hands-free.** JARVIS can't search or read files, or see its earlier answers that used them. Hold to talk or type for that.
+- **It can miss you.** In the owner's test it heard 19 of 20 tries, up close and from 2 metres.
 - **It can wake by mistake.** In two 2-hour tests it did so once in total. A TV or another person could then ask a question or open one of the approved apps.
 - Questions can be up to 15 seconds long. While JARVIS thinks or speaks, use **Stop** to interrupt it.
 
@@ -125,7 +144,7 @@ Needs voice input and `LLM_PROVIDER=ollama`. Download the model files once (3.7 
 ```powershell
 .venv\Scripts\python scripts\wake_trial.py
 ```
-**Licence: non-commercial use only.** The three model files (3.7 MB) are from [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Don't use them for paid work. They are not part of this repository: the download command puts them in the `data` folder and checks their fingerprints.
+**Model licence: non-commercial use only.** The three model files (3.7 MB) are from [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Don't use them for paid work. They are not part of this repository: the download command puts them in the `data` folder and checks their fingerprints.
 
 ## Web search (optional)
 Needs `LLM_PROVIDER=ollama` and a free key from [Tavily](https://app.tavily.com): 1,000 searches a month, no card, 18 or older.
@@ -144,11 +163,13 @@ Needs `LLM_PROVIDER=ollama` and a free key from [Tavily](https://app.tavily.com)
 - **Answers can be wrong,** so check the sources. Dates are Tavily's estimate. JARVIS forgets a search answer, so ask follow-up questions in full.
 - At most 30 searches a day.
 
-**Faster answers with Groq (optional, off by default).** The local model needs about 18 seconds to write a search answer; Groq needs under a second. Put a free `GROQ_API_KEY` in `.env` (keep `LLM_PROVIDER=ollama`), restart JARVIS, turn on **Web search**, then **Groq for search answers**.
+### Faster answers with Groq (optional)
+The local model needs about 18 seconds to write a search answer; Groq needs under a second. Put a free `GROQ_API_KEY` in `.env` (keep `LLM_PROVIDER=ollama`), restart JARVIS, turn on **Web search**, then **Groq for search answers**.
+
 - An orange "Groq writes search answers" sign stays in view while it is on. It goes off with Web search and at every start and reload.
 - **Groq gets only the words you search for and the public web results,** never files or earlier messages. Everything else stays with the local model.
 - Groq says it doesn't keep this by default, but may log it for up to 30 days to look into faults or abuse. The free plan is rate limited.
-- It is faster, but not proven to be more accurate: both got 9 of 10 test questions right.
+- It is faster, but not proven to be more accurate: both got 9 of 10 easy test questions right.
 
 `scripts/compare_web.py` repeats that comparison. It uses 10 searches.
 
@@ -160,11 +181,16 @@ Needs `LLM_PROVIDER=ollama` and a free key from [Tavily](https://app.tavily.com)
 | "The speech model isn't downloaded" | `.venv\Scripts\python -m app.voice.download` |
 | The "Hey Jarvis" switch is grey | Read the note below it: it needs the local model, voice input and its model files |
 | The "Web search" switch is grey | Read the note below it: it needs the local model and a Tavily key |
+| "Groq for search answers" is grey | Turn on Web search first. If a note below it asks for a key, add `GROQ_API_KEY` to `.env` and restart JARVIS |
 | Files are off, or no folder is set | Check `JARVIS_ALLOWED_FOLDER` in `.env`, then restart JARVIS |
 | "Session ended" | Use the new link in the terminal |
 | Chrome doesn't open | Install it for all users, so it is in `C:\Program Files` |
 
-**To remove JARVIS,** stop it and delete the `jarvis-assistant` folder, which holds its settings, log and speech model. `ollama rm qwen3:1.7b` removes the chat model.
+**To remove JARVIS,** stop it and delete the `jarvis-assistant` folder, which holds its settings and keys, log, speech model and "Hey Jarvis" models. If you made keys, delete them on the Groq and Tavily websites. `ollama rm qwen3:1.7b` removes the chat model.
+
+## Licences
+- **This code has no licence yet,** so others may look at it but have no right to reuse it.
+- **The "Hey Jarvis" model files** are for non-commercial use only: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), from [openWakeWord](https://github.com/dscripka/openWakeWord). They are not in this repository. Without them, everything else still works.
 
 ## Development
 Built with Python 3.12, FastAPI, SQLite, faster-whisper and plain HTML, CSS and JavaScript.
