@@ -129,7 +129,8 @@ async def reply_to(
     """Answer one message.
 
     Hands-free ones are local only and never involve files. They search the web only if both
-    `web` and `hands_free_search` are on and the request is clear.
+    `web` and `hands_free_search` are on and the request is clear. `groq` lets Groq write the answer
+    to a search, hands-free or not.
     """
     state = request.app.state
     if session.busy():
@@ -247,10 +248,9 @@ async def reply_to(
             result.usage.completion_tokens,
         )
     detail = "hands_free" if hands_free else None
-    if searched and not hands_free:
+    if searched and (query is not None or not hands_free):
         detail = "web, groq" if answer.cloud else "web"
-    elif searched and query is not None:
-        detail = "web, hands_free"
+        detail += ", hands_free" if hands_free else ""
     meta.update(provider=result.provider, model=result.model)
     state.audit.record(
         "chat",

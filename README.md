@@ -14,7 +14,7 @@ A voice-first personal assistant for one user on Windows 11. It runs on your own
 ## Features
 - **Chat** with a local model (Ollama) or a free cloud model (Groq).
 - **Push-to-talk voice.** Speech is turned into text on your computer, and replies are read aloud with Windows voices. With the local model, voice also works without internet.
-- **"Hey Jarvis" (optional, off by default).** Ask hands-free, with the local model only. See [below](#hey-jarvis-optional).
+- **"Hey Jarvis" (optional, off by default).** Ask hands-free, with the local model only (Groq can write web search answers if you turn that on). See [below](#hey-jarvis-optional).
 - **Web search (optional, off by default).** Short answers from the web, with sources and dates. See [below](#web-search-optional).
 - **Hands-free search (optional, off by default).** Say "Hey Jarvis", then "search the web for ...", and hear the answer without a click. See [below](#hands-free-search-optional).
 - **Groq for search answers (optional, off by default).** Faster web answers, written in the cloud. See [below](#faster-answers-with-groq-optional).
@@ -122,7 +122,7 @@ More limits are in the sections below. Most features were tried by one person on
 - Text inside files is treated as data. It can't open apps or reach other files.
 - File contents never go to Groq or Tavily, and Ollama's cloud-hosted models are refused.
 - The server listens on `127.0.0.1` only, needs a new login for each run and refuses requests from other websites.
-- With web search on, only the words you search for go to Tavily. After "Hey Jarvis" that needs a click, unless you turn on hands-free search. If you also turn on Groq for search answers, those words and the web results go to Groq. Web text is treated as data and can't open apps or read files.
+- With web search on, only the words you search for go to Tavily. After "Hey Jarvis" that needs a click, unless you turn on hands-free search. If you also turn on Groq for search answers, those words and the web results go to Groq, also for hands-free searches. Web text is treated as data and can't open apps or read files.
 - Conversations and tool activity stay in memory and are gone when JARVIS stops. Audio is never saved. The microphone is open only while you hold Talk or while "Hey Jarvis" is on. The audit log in `data\jarvis.db` holds only times, results and token counts.
 
 More in the [security model](SECURITY.md).
@@ -176,13 +176,13 @@ Needs `LLM_PROVIDER=ollama` and a free key from [Tavily](https://app.tavily.com)
 - **Only clear requests search at once:** "search the web for ...", "search for ...", "look up ..." or "please google ...", in one sentence.
 - **Unclear or private-looking words wait in the box** for your click. Examples are "my", passwords, phone numbers, email addresses and more than one sentence. JARVIS can't recognise everything private.
 - The same limit of 30 searches a day counts for all searches.
-- The local model writes these answers, also when Groq for search answers is on.
+- **Groq writes these answers too, but only while its switch is on.** Then words picked up by mistake go to Groq as well as Tavily. With the switch off, the local model writes them.
 
 ### Faster answers with Groq (optional)
 The local model needs about 18 seconds to write a search answer; Groq needs under a second. Put a free `GROQ_API_KEY` in `.env` (keep `LLM_PROVIDER=ollama`), restart JARVIS, turn on **Web search**, then **Groq for search answers**.
 
 - An orange "Groq writes search answers" sign stays in view while it is on. It goes off with Web search and at every start and reload.
-- **Groq gets only the words you search for and the public web results,** never files or earlier messages. Everything else stays with the local model.
+- **Groq gets only the words you search for and the public web results,** never files or earlier messages. This also covers [hands-free searches](#hands-free-search-optional). Everything else stays with the local model.
 - Groq says it doesn't keep this by default, but may log it for up to 30 days to look into faults or abuse. The free plan is rate limited.
 - It is faster, but not proven to be more accurate: both got 9 of 10 easy test questions right.
 

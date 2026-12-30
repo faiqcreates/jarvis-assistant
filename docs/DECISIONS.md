@@ -249,7 +249,7 @@ Only the main fact of each answer was checked. The questions were easy and the t
 |---|---|
 | Approval | The owner approved Groq as an optional, off-by-default way to write web search answers. Only the question and public web results may go to it |
 | Switch | Works only while Web search is on. Off at every start and reload, and when Web search goes off. An orange sign stays in view |
-| What Groq gets | Fixed instructions, the search words and the cleaned Tavily results. The server ignores the switch for every message that isn't a real search, so files, chat and "Hey Jarvis" stay local |
+| What Groq gets | Fixed instructions, the search words and the cleaned Tavily results. The server ignores the switch for every message that isn't a real search, so files and chat stay local. Since 2026-12-30 a hands-free search counts as a real search: see "Hands-free search" |
 | If Groq fails | The error and the sources are shown. JARVIS doesn't switch models by itself |
 | Shown and logged | Each answer says that the words and results went to Groq. The log notes "web, groq", without the words |
 | `LLM_PROVIDER` | Stays `ollama`. With `groq`, web search is still refused |
@@ -296,8 +296,10 @@ Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq w
 | Unclear or private-looking words | Not sent. The box shows them and waits for a click. Stricter than for typed searches, because nobody checks the words first: also "my", passwords, spoken email addresses and numbers, and more than one sentence. The box is empty for email addresses, long numbers and keys. This catches slips, not everything private |
 | Switch off | The same box and a fixed reply, instead of the local model saying that it can't go online |
 | Enforced | In the policy layer and again in the search tool, which works out the words from the user's own message. The model is still never offered the tool |
-| Shown and logged | The words sent are under the answer and in the activity panel. The log notes "web, hands_free", without the words |
+| Shown and logged | The words sent are under the answer and in the activity panel. The log notes "web, hands_free" or "web, groq, hands_free", without the words |
 | Limit | The same 30 a day as all other searches |
-| Groq | Not used hands-free, also when its switch is on. The owner hasn't been asked to change that |
+| Groq | Writes hands-free search answers too, only while "Groq for search answers" is on (approved by the owner on 2026-12-30). It gets the search words and the web results, so words picked up by mistake then go to Groq as well as Tavily. A note next to the switch says so. Every other hands-free question stays local |
 
-Checked in headless Edge with a **fake Tavily** and a fake model, skipping the microphone: both switches off at start, the box while hands-free search is off, a search without a click with the words shown, a private-looking request that waits for a click, and a search that stops when the switch goes off. Not yet tried by the owner with a real voice.
+Checked in headless Edge with a **fake Tavily** and a fake model, skipping the microphone: both switches off at start, the box while hands-free search is off, a search without a click with the words shown, a private-looking request that waits for a click, and a search that stops when the switch goes off. With Groq's switch on and a fake Groq: an answer marked as sent to Groq, and "search the web for my favourite band" waiting in the box with nothing sent.
+
+**Owner's try (reported 2026-12-30): hands-free search worked with a real voice.** One person. Hands-free answers written by the real Groq have not been tried yet.

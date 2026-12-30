@@ -187,7 +187,7 @@ async function submitText(text, spoken, handsFreeRun, search = false) {
   let reply = null;
   let after = "error";
   try {
-    const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}&web=${Web.on}&search=${Web.handsFree}` : "/api/chat", {
+    const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}&web=${Web.on}&search=${Web.handsFree}&groq=${Web.groq}` : "/api/chat", {
       method: "POST",
       body: handsFreeRun ? {} : { message: text, web: Web.on, search, groq: Web.groq },
       signal: controller.signal,

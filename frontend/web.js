@@ -54,7 +54,7 @@ const Web = {
     $("hands-free-search-switch").checked = on;
     $("hands-free-search-sign").hidden = !on;
     if (on) {
-      addMessage("notice", 'Hands-free search is on. After "Hey Jarvis", a clear request such as "search the web for ..." goes to Tavily at once, without a click. A TV or another person could also start one. Unclear or private-looking words wait in a box. The local model writes these answers, not Groq.');
+      addMessage("notice", 'Hands-free search is on. After "Hey Jarvis", a clear request such as "search the web for ..." goes to Tavily at once, without a click. A TV or another person could also start one. Unclear or private-looking words wait in a box. If "Groq for search answers" is on, Groq also gets the words and the web results.');
     } else if (this.searching && handsFreeTurn === turn) {
       stop();
     }
@@ -67,7 +67,7 @@ const Web = {
     const note = $("web-offer-note");
     if (note) note.textContent = this.offerNote();
     if (on) {
-      addMessage("notice", 'Groq now writes web search answers, except after "Hey Jarvis". It gets your search words and the web results, never files or earlier messages. Everything else stays with the local model.');
+      addMessage("notice", 'Groq now writes web search answers, also hands-free ones after "Hey Jarvis". It gets your search words and the web results, never files or earlier messages. Everything else stays with the local model.');
     } else if (this.searching) {
       stop();
     }

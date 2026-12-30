@@ -546,6 +546,7 @@ async def test_hands_free_search_answers_without_a_click(tmp_path, text, words):
         ("Can you search the web?", ""),
         ("Search for someone@example.com", ""),
         ("Search the web for my sister's address", "my sister's address"),
+        ("Search the web for my favourite band", "my favourite band"),
         ("Search party continues tonight", "party continues tonight"),
     ],
 )
@@ -660,9 +661,12 @@ async def test_other_hey_jarvis_questions_go_to_the_local_model(tmp_path, text, 
     assert tavily.requests == []
 
 
-def test_page_sends_both_switches_with_hey_jarvis():
+def test_page_sends_the_switches_with_hey_jarvis():
     script = (FRONTEND_DIR / "app.js").read_text(encoding="utf-8")
-    assert "/api/wake/answer?run=${handsFreeRun}&web=${Web.on}&search=${Web.handsFree}" in script
+    assert (
+        "/api/wake/answer?run=${handsFreeRun}&web=${Web.on}&search=${Web.handsFree}&groq=${Web.groq}"
+        in script
+    )
 
 
 @pytest.mark.parametrize(("login", "origin"), [(False, None), (True, "https://example.com")])
@@ -897,18 +901,60 @@ async def test_groq_writes_after_a_click_too(tmp_path):
     assert (data["reply"], len(writer.calls), web.provider.calls) == ("From Groq.", 1, [])
 
 
-async def test_groq_never_after_hey_jarvis(tmp_path):
-    writer, tavily = FakeProvider(), Tavily()
-    client = httpx.AsyncClient(transport=httpx.MockTransport(tavily))
-    stt = FakeTranscriber(text="search how far is the moon")
-    room = Room(tmp_path, stt=stt, web_client=client, web_writer=writer, tavily_api_key=KEY)
+async def test_groq_writes_hands_free_answers_only_with_its_switch(tmp_path):
+    writer = FakeProvider(reply="From Groq.")
+    room, tavily = hands_free_room(tmp_path, "search how far is the moon", web_writer=writer)
     async with open_client(room.app) as page:
         run = await room.on(page)
-        await room.ask(page, run, web=True)
-        assert tavily.requests == []
-        data = (await room.ask(page, run, web=True, search=True)).json()
-    assert tavily.queries == ["how far is the moon"]
-    assert (writer.calls, data["web"]["groq"]) == ([], False)
+        local = (await room.ask(page, run, web=True, search=True)).json()
+        assert (writer.calls, local["web"]["groq"]) == ([], False)
+        data = (await room.ask(page, run, web=True, search=True, groq=True)).json()
+    assert tavily.queries == ["how far is the moon"] * 2
+    assert (data["reply"], data["web"]["groq"], len(writer.calls)) == ("From Groq.", True, 1)
+    assert len(room.provider.calls) == 1  # only the first answer was local
+    # Groq gets the fixed instructions, the words and the public results, like the local model.
+    assert writer.calls[0] == room.provider.calls[0]
+    assert writer.offered == [[]]
+    assert room.audit.recent()[0]["detail"] == "web, groq, hands_free"
+
+
+@pytest.mark.parametrize(
+    ("text", "switches", "box"),
+    [
+        (
+            "Search the web for my favourite band",
+            {"web": True, "search": True},
+            "my favourite band",
+        ),
+        ("Search for K2", {"web": True}, "K2"),  # hands-free search is off
+        ("Search for K2", {"search": True}, None),  # web search is off
+        ("Who won the match?", {"web": True, "search": True}, None),
+        ("Search my files for the budget", {"web": True, "search": True}, None),
+    ],
+)
+async def test_groq_gets_nothing_without_a_hands_free_search(tmp_path, text, switches, box):
+    writer = FakeProvider()
+    room, tavily = hands_free_room(tmp_path, text, web_writer=writer)
+    async with open_client(room.app) as page:
+        data = (await room.ask(page, await room.on(page), groq=True, **switches)).json()
+    assert data["offer"] == box
+    assert tavily.requests == writer.calls == []
+
+
+async def test_hands_free_groq_needs_a_key(tmp_path):
+    room, tavily = hands_free_room(
+        tmp_path, "Search for K2", web_writer=FakeProvider(), groq_api_key=""
+    )
+    async with open_client(room.app) as page:
+        r = await room.ask(page, await room.on(page), web=True, search=True, groq=True)
+    assert (r.status_code, r.json()["code"], tavily.requests) == (503, "groq_not_ready", [])
+
+
+async def test_page_says_that_groq_covers_hands_free_search(tmp_path):
+    async with open_client(Web(tmp_path).app) as client:
+        page = (await client.get("/")).text
+    (about,) = [line for line in page.splitlines() if 'id="groq-about"' in line]
+    assert "also covers hands-free search" in about and "hidden" not in about
 
 
 async def test_groq_failure_keeps_the_sources(tmp_path):
