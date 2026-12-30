@@ -2,6 +2,9 @@
 
 A voice-first personal assistant for one user on Windows 11. It runs on your own computer: talk or type, hear the answer, search one folder of files, and open a few approved apps. If you turn them on, it also listens for "Hey Jarvis" and searches the web.
 
+## Demo
+[Watch the demo video on YouTube](https://youtu.be/JDoHXjqPLvU)
+
 ![JARVIS with "Hey Jarvis", web search and Groq answers turned on, a sign for each, and the orb](docs/images/v0.2.png)
 *All optional features turned on. The search results and the answer are made up for this picture.*
 
