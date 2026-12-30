@@ -31,7 +31,7 @@ Check again before building, because the terms can change without notice.
 ## Safety rules
 - Only the question is sent: no chat history, files or model-written text. JARVIS can't tell if the question itself is private.
 - Web results are untrusted. The model gets no tools while reading them, and search answers are hidden from later requests.
-- Refused after "Hey Jarvis", because a TV could otherwise send words to the internet.
+- After "Hey Jarvis" nothing is sent without a click, because a TV could otherwise send words to the internet. Since 2026-12-30 the owner can allow it with the "Hands-free search" switch, off by default (see `docs/DECISIONS.md`).
 - Code adds links and dates, not the model. A missing date is shown as "no date given".
 - Nothing found: a fixed message, without asking the model.
 - At most 30 searches a day. The key stays in `.env`. Questions are never logged.

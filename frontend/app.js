@@ -180,14 +180,14 @@ async function submitText(text, spoken, handsFreeRun, search = false) {
   const mine = ++turn;
   Web.removeOffer();
   addMessage("user", text);
-  Web.searching = !handsFreeRun && Web.on && (search || /search|look|google/i.test(text));
+  Web.searching = Web.on && (!handsFreeRun || Web.handsFree) && (search || /search|look|google/i.test(text));
   controller = new AbortController();
   setPhase("thinking");
   const stopWatching = watchActivity();
   let reply = null;
   let after = "error";
   try {
-    const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}` : "/api/chat", {
+    const { ok, data } = await api(handsFreeRun ? `/api/wake/answer?run=${handsFreeRun}&web=${Web.on}&search=${Web.handsFree}` : "/api/chat", {
       method: "POST",
       body: handsFreeRun ? {} : { message: text, web: Web.on, search, groq: Web.groq },
       signal: controller.signal,

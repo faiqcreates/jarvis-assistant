@@ -217,7 +217,7 @@ Checked once in headless Edge with the real wake word, speech and chat models, W
 | Unclear requests | "Can you search the web?" or "Who won? Can you look it up?" send nothing and get a fixed reply with the button |
 | "I can't search" | The local model's instructions said it can't browse the web, also with the switch on. When the button is shown they now say that a search is available, and not to answer from memory when the web is needed. If the model still says that it can't search, has searched or will search, code replaces that sentence. The answer is labelled "Not from the web", because the small model can still make things up |
 | Refused, nothing sent | Email addresses, numbers of 9 or more digits, keys, several lines and more than 200 characters. This catches slips, not everything private |
-| Voice | While the switch is on, every spoken message waits for Send, not only searches. "Hey Jarvis" can't search |
+| Voice | While the switch is on, every spoken message waits for Send, not only searches. "Hey Jarvis" couldn't search. Changed on 2026-12-30: see "Hands-free search" |
 | Web text | Read by the local model with no tools, chat history or files. Search answers are not kept in the chat, so follow-up questions must be complete |
 | Links and dates | Straight from Tavily: http and https only, with the site name shown. Links written by the model are removed |
 | Local model only | Changed after the comparison: see "Groq for search answers" below |
@@ -283,3 +283,21 @@ Checked in headless Edge with a fake Tavily and a **fake Groq**. The real Groq w
 | Old pull requests | "PR #1" to "PR #13" in the notes and commit messages up to 2026-12-30 mean pull requests in the original repository. Numbers start again here |
 | Releases | v0.1.0 and v0.2.0 were made again here with the same files and notes |
 | Final check | No secrets, private email address, phone number or Windows user name found in any commit, tag, file or release. Own pattern check, not a dedicated scanner |
+
+## Hands-free search (2026-12-30)
+
+**Reported by the owner:** "Search for any latest in AI news" and "Search the web for any latest AI news" were not searched, and the local model said that it can't access the internet. Both work when typed. The audit log shows that the last questions before the report were hands-free, where search was refused on purpose. It holds no message text, so the match with these sentences is an inference.
+
+| Topic | Decision |
+|---|---|
+| Approval | The owner wants "Hey Jarvis" to search without a click and accepts the risk that a TV, another person or a misheard word can send words to Tavily |
+| Switch | Separate, off at every start and reload, and only while Web search is on. A sign stays in view |
+| Clear requests only | One sentence that starts with a request such as "search the web for", "search for", "look up" or "please google". "Search and rescue teams ..." or "look up at the sky" are not sent |
+| Unclear or private-looking words | Not sent. The box shows them and waits for a click. Stricter than for typed searches, because nobody checks the words first: also "my", passwords, spoken email addresses and numbers, and more than one sentence. The box is empty for email addresses, long numbers and keys. This catches slips, not everything private |
+| Switch off | The same box and a fixed reply, instead of the local model saying that it can't go online |
+| Enforced | In the policy layer and again in the search tool, which works out the words from the user's own message. The model is still never offered the tool |
+| Shown and logged | The words sent are under the answer and in the activity panel. The log notes "web, hands_free", without the words |
+| Limit | The same 30 a day as all other searches |
+| Groq | Not used hands-free, also when its switch is on. The owner hasn't been asked to change that |
+
+Checked in headless Edge with a **fake Tavily** and a fake model, skipping the microphone: both switches off at start, the box while hands-free search is off, a search without a click with the words shown, a private-looking request that waits for a click, and a search that stops when the switch goes off. Not yet tried by the owner with a real voice.

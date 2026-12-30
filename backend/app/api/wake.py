@@ -112,11 +112,16 @@ async def question(request: Request, session: SessionDep, run: int) -> dict[str,
 
 
 @router.post("/answer")
-async def answer(request: Request, session: SessionDep, run: int) -> dict[str, Any]:
+async def answer(
+    request: Request, session: SessionDep, run: int, web: bool = False, search: bool = False
+) -> dict[str, Any]:
+    """`web` and `search`: the "Web search" and "Hands-free search" switches are on."""
     try:
         text = request.app.state.hands_free.take_text(session.id, run)
     except NotListening as err:
         raise _off() from err
     if text is None:
         raise ApiError(409, "no_question", "There is no question to answer.")
-    return await reply_to(request, session, text, hands_free=True)
+    return await reply_to(
+        request, session, text, hands_free=True, web=web, hands_free_search=search
+    )

@@ -2,6 +2,7 @@
 
 Tavily keeps the questions it gets, so only the user's own words are sent. That happens only while
 the switch is on, when a typed message asks for a web search or the user clicks "Search the web".
+After "Hey Jarvis" it also needs the "Hands-free search" switch and a clear request.
 Results are untrusted.
 """
 
@@ -104,6 +105,35 @@ LOOKS_PRIVATE = re.compile(
 )
 
 
+# Hands-free, nobody checks the words first and a TV may be speaking, so the request must be clear.
+# "Search and rescue teams ...", "search party" and "look up at the sky" are not.
+CLEAR_SEARCH = re.compile(
+    rf"^\s*(?:{FILLER}|{REQUEST})*(?:"
+    r"(?:web\s+)?search(?:\s+up)?(?:\s+for\s+me)?[\s,:]+(?:"
+    r"(?:(?:on|in)\s+)?(?:the\s+)?(?:web|internet)\s+(?:for|about|and)\b|"
+    r"(?:online|on\s+google)\s+(?:for|about|and)\b|(?:for|about)\b|"
+    r"and\s+(?:tell\s+me|find\s+out)\b|"
+    r"(?:who|what|when|where|why|how|which)(?:'s)?\b)|"
+    r"(?:do|run)\s+an?\s+(?:quick\s+)?(?:web\s+|internet\s+|online\s+|google\s+)?search\s+"
+    r"(?:for|about|on)\b|"
+    r"look\s+up\s+(?!(?:at|to|there|here|from|and|in|into)\b))",
+    re.I,
+)
+NUMBER_WORD = r"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double)"
+# Not sent hands-free: the words go in the box, and the user decides.
+CHECK_FIRST = re.compile(
+    r"\b(?:my|mine|our|ours|passwords?|passcodes?|pin|"
+    r"(?:phone|mobile|card|account|passport|id)\s+numbers?|"
+    r"(?:home|e-?mail)\s+address(?:es)?|bank\s+accounts?)\b|"
+    r"\bat\b.{1,40}\bdot\b|"  # a spoken email address
+    r"(?:\d[\s().-]*){7,}|"
+    rf"(?:\b{NUMBER_WORD}\b[\s,.-]*){{5,}}|"
+    r"(?<!\bDr)(?<!\bMr)(?<!\bMrs)(?<!\bSt)(?<!\bvs)[.?!]\s+\S|"  # more than one sentence
+    r"^(?:him|her|he|she|they|there|here|these|those)\W*$",
+    re.I,
+)
+
+
 def web_query(message: str) -> str | None:
     """The words to search for, or None if this message isn't a web search.
 
@@ -131,6 +161,18 @@ def web_query(message: str) -> str | None:
 HOW_TO_ASK = (
     "I haven't searched the web. To do that, check the search words below and press "
     '"Search the web".'
+)
+# Said after "Hey Jarvis" when nothing was sent. These are read aloud.
+HANDS_FREE_CHECK = (
+    'I haven\'t searched yet. Check the search words on the screen, then press "Search the web".'
+)
+HANDS_FREE_ON = (
+    "I haven't searched, because hands-free search is off. Check the search words on the "
+    'screen, then press "Search the web".'
+)
+HANDS_FREE_OFF = (
+    "I haven't searched, because web search is off. "
+    'Turn on the "Web search" switch, then ask again.'
 )
 # The model may still say that searching is impossible, that it has searched or that it will.
 CANNOT = re.compile(
@@ -174,6 +216,25 @@ def search_offer(message: str) -> str | None:
     return "" if vague or not_sendable(message) else message
 
 
+def hands_free_query(message: str) -> str | None:
+    """The words to search for without a click, or None unless the request is clear and safe."""
+    query = web_query(message)
+    clear = CLEAR_SEARCH.match(message.replace("\u2019", "'")) or GOOGLE.match(message)
+    if not query or not clear or not_sendable(query) or CHECK_FIRST.search(query):
+        return None
+    return query
+
+
+def hands_free_offer(message: str) -> str | None:
+    """Words for the search box if a hands-free message asks for a web search, or else None.
+
+    Nothing is sent. The box is empty if the words are unclear or shouldn't be sent as they are.
+    """
+    if query := web_query(message):
+        return "" if not_sendable(query) else query
+    return search_offer(message) if unclear_request(message) else None
+
+
 def explain_search(reply: str) -> str:
     """Take out "I can't search the web", false "I searched" and "I will search"."""
     pieces = re.split(r"((?<=[.!?])\s+|\n+)", reply.replace("\u2019", "'"))
@@ -213,6 +274,8 @@ def guard(args: WebSearchArgs, context: TurnContext) -> None:
         raise ToolRefused("not_asked", "The user didn't ask for a web search.")
     if args.query != context.web_query:
         raise ToolRefused("not_your_words", "Only your own words can be searched.")
+    if context.hands_free and args.query != hands_free_query(context.user_message):
+        raise ToolRefused("not_clear", "Hands-free, only a clear request to search is sent.")
     if problem := not_sendable(args.query):
         raise ToolRefused(*problem)
 

@@ -15,6 +15,8 @@ from app.tools.base import Level, Tool, ToolArgs, ToolRefused, TurnContext
 ALLOWED_LEVELS = frozenset({Level.READ, Level.ROUTINE})
 # Anyone in the room can speak after "Hey Jarvis", so a new tool is refused unless listed here.
 HANDS_FREE_TOOLS = frozenset({"open_app"})
+# Allowed as well while the "Hands-free search" switch is on. The tool's own guard still applies.
+HANDS_FREE_SEARCH_TOOLS = HANDS_FREE_TOOLS | {"web_search"}
 
 
 class ToolPolicy:
@@ -41,7 +43,8 @@ class ToolPolicy:
         tool = self._tools.get(name)
         if tool is None:
             raise ToolRefused("unknown_tool", "There is no such tool.")
-        if context.hands_free and tool.name not in HANDS_FREE_TOOLS:
+        allowed = HANDS_FREE_SEARCH_TOOLS if context.hands_free_search else HANDS_FREE_TOOLS
+        if context.hands_free and tool.name not in allowed:
             raise ToolRefused("hands_free", "Not allowed hands-free. Hold to talk or type instead.")
         if tool.level not in ALLOWED_LEVELS:
             raise ToolRefused("needs_approval", "That needs approval, which isn't available yet.")
