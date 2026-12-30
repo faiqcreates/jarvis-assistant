@@ -44,6 +44,8 @@ class TurnContext:
     provider_is_local: bool
     # Asked with "Hey Jarvis", so it may be a TV or another person speaking.
     hands_free: bool = False
+    # The "Hands-free search" switch is on, so a clear hands-free request may search the web.
+    hands_free_search: bool = False
     # The words the user asked to search the web for. None: not a web search.
     web_query: str | None = None
     # Set once file names or contents have reached the model in this turn.

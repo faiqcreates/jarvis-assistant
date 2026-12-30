@@ -2,9 +2,11 @@
 
 // The "Web search" switch. While it is on, "search ..." goes to Tavily at once. For other questions
 // the user is offered a search, and nothing is sent until they click the button.
+// "Hands-free search" lets a clear request after "Hey Jarvis" search without a click.
 
 const Web = {
   on: false,
+  handsFree: false, // a clear "Hey Jarvis" request may search. Only while web search is on
   groq: false, // Groq writes the search answers. Only while web search is on
   groqReady: false,
   searching: false, // a message that may be a search is being answered
@@ -13,6 +15,9 @@ const Web = {
     const box = $("web-switch");
     box.checked = false; // off after every reload
     box.addEventListener("change", () => this.set(box.checked));
+    const handsFree = $("hands-free-search-switch");
+    handsFree.checked = false;
+    handsFree.addEventListener("change", () => this.setHandsFree(handsFree.checked));
     const groq = $("groq-switch");
     groq.checked = false;
     groq.addEventListener("change", () => this.setGroq(groq.checked));
@@ -32,13 +37,26 @@ const Web = {
   set(on) {
     this.on = on;
     $("web-sign").hidden = !on;
+    $("hands-free-search-switch").disabled = !on;
     $("groq-switch").disabled = !(on && this.groqReady);
     if (on) {
       addMessage("notice", 'Web search is on. Say "search ..." to search at once. For other questions I show a "Search the web" button. The words you search for go to Tavily, which stores them, so search only for public things.');
     } else {
+      if (this.handsFree) this.setHandsFree(false);
       if (this.groq) this.setGroq(false);
       this.removeOffer();
       if (this.searching) stop();
+    }
+  },
+
+  setHandsFree(on) {
+    this.handsFree = on;
+    $("hands-free-search-switch").checked = on;
+    $("hands-free-search-sign").hidden = !on;
+    if (on) {
+      addMessage("notice", 'Hands-free search is on. After "Hey Jarvis", a clear request such as "search the web for ..." goes to Tavily at once, without a click. A TV or another person could also start one. Unclear or private-looking words wait in a box. If "Groq for search answers" is on, Groq also gets the words and the web results.');
+    } else if (this.searching && handsFreeTurn === turn) {
+      stop();
     }
   },
 
@@ -49,7 +67,7 @@ const Web = {
     const note = $("web-offer-note");
     if (note) note.textContent = this.offerNote();
     if (on) {
-      addMessage("notice", "Groq now writes web search answers. It gets your search words and the web results, never files or earlier messages. Everything else stays with the local model.");
+      addMessage("notice", 'Groq now writes web search answers, also hands-free ones after "Hey Jarvis". It gets your search words and the web results, never files or earlier messages. Everything else stays with the local model.');
     } else if (this.searching) {
       stop();
     }

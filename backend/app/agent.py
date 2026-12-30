@@ -111,18 +111,30 @@ class Agent:
         query: str | None,
         session: Session,
         writer: ChatProvider | None = None,
+        explain: str = HOW_TO_ASK,
+        *,
+        hands_free: bool = False,
+        hands_free_search: bool = False,
     ) -> WebAnswer:
         """Search for the user's words, then let the model summarise the results.
 
         The results are untrusted, so the model gets no tools, chat history or files here.
-        Without a query the request was unclear, so nothing is sent.
+        Without a query nothing is sent and the reply is `explain`: the request was unclear, or
+        hands-free without permission. A hands-free query needs the user's switch, and the policy
+        layer checks it again.
         `writer` is the cloud model if the user chose it. It gets the same: the search words and
         the public results, nothing else.
         """
         fixed = ChatResult("", provider.name, provider.model)
         if query is None:
-            return WebAnswer(replace(fixed, text=HOW_TO_ASK), None)
-        context = TurnContext(text, provider_is_local=provider.is_local, web_query=query)
+            return WebAnswer(replace(fixed, text=explain), None)
+        context = TurnContext(
+            text,
+            provider_is_local=provider.is_local,
+            hands_free=hands_free,
+            hands_free_search=hands_free_search,
+            web_query=query,
+        )
         call = ToolCall(WEB_TOOL, {"query": query})
         data, item = await self._run(call, context, session)
         if item.status != "ok":

@@ -15,7 +15,17 @@ from app.model.router import Sensitivity
 from app.security import ApiError, SessionDep
 from app.session import MAX_MESSAGE_CHARS, Session
 from app.tools.apps import titles
-from app.web.tavily import search_offer, unclear_request, web_query
+from app.web.tavily import (
+    HANDS_FREE_CHECK,
+    HANDS_FREE_OFF,
+    HANDS_FREE_ON,
+    HOW_TO_ASK,
+    hands_free_offer,
+    hands_free_query,
+    search_offer,
+    unclear_request,
+    web_query,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -111,25 +121,37 @@ async def reply_to(
     text: str,
     *,
     hands_free: bool = False,
+    hands_free_search: bool = False,
     web: bool = False,
     search: bool = False,
     groq: bool = False,
 ) -> dict[str, Any]:
     """Answer one message.
 
-    Hands-free ones are local only and never involve files or the web.
+    Hands-free ones are local only and never involve files. They search the web only if both
+    `web` and `hands_free_search` are on and the request is clear. `groq` lets Groq write the answer
+    to a search, hands-free or not.
     """
     state = request.app.state
     if session.busy():
         raise ApiError(409, "busy", "Still waiting for the last reply. Press Stop to cancel it.")
 
+    switch_on = web
+    direct = hands_free and web and hands_free_search
     web = web and not hands_free
     if search and not web:
         raise ApiError(409, "web_off", "Web search is off, so nothing was sent.")
     query = text if search else web_query(text) if web else None
-    problem = web_problem(request) if web else None
+    if direct:
+        query = hands_free_query(text)
+    problem = web_problem(request) if web or direct else None
     offer = search_offer(text) if web and query is None and problem is None else None
     searching = query is not None or (offer is not None and unclear_request(text))
+    explain = HOW_TO_ASK
+    if hands_free and query is None and (words := hands_free_offer(text)) is not None:
+        searching = True  # but without a query, so nothing is sent
+        explain = HANDS_FREE_CHECK if direct else HANDS_FREE_ON if switch_on else HANDS_FREE_OFF
+        offer = words if switch_on else None
     if query is not None and problem:
         state.audit.record("chat", "refused", session=session.label, error_code=problem[1])
         raise ApiError(*problem)
@@ -169,7 +191,16 @@ async def reply_to(
         return int((time.perf_counter() - started) * 1000)
 
     if searching:
-        work = state.agent.web_answer(provider, text, query, session, writer)
+        work = state.agent.web_answer(
+            provider,
+            text,
+            query,
+            session,
+            writer,
+            explain,
+            hands_free=hands_free,
+            hands_free_search=direct,
+        )
     else:
         work = state.agent.answer(
             provider,
@@ -217,8 +248,9 @@ async def reply_to(
             result.usage.completion_tokens,
         )
     detail = "hands_free" if hands_free else None
-    if searched:
+    if searched and (query is not None or not hands_free):
         detail = "web, groq" if answer.cloud else "web"
+        detail += ", hands_free" if hands_free else ""
     meta.update(provider=result.provider, model=result.model)
     state.audit.record(
         "chat",

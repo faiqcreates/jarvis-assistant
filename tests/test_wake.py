@@ -60,7 +60,7 @@ class Room:
                 break
         return state
 
-    async def ask(self, client, run: int) -> httpx.Response:
+    async def ask(self, client, run: int, web=False, search=False, groq=False) -> httpx.Response:
         """Say the name and a question, and get the answer."""
         await client.post(f"/api/wake/resume?run={run}", json={})
         self.detector.scores = [WOKE]
@@ -68,7 +68,8 @@ class Room:
         assert await self.hear(client, run, LOUD * 12 + QUIET * 20) == "question"
         r = await client.post(f"/api/wake/question?run={run}", json={})
         assert r.json() == {"status": "ok", "text": self.stt.text}
-        return await client.post(f"/api/wake/answer?run={run}", json={})
+        switches = f"web={web}&search={search}&groq={groq}"
+        return await client.post(f"/api/wake/answer?run={run}&{switches}", json={})
 
     def events(self) -> list[tuple]:
         rows = [e for e in self.audit.recent() if e["event"] == "hands_free"]
